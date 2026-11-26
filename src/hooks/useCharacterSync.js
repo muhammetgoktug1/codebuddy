@@ -10,15 +10,18 @@ import { on } from "@/utils/bridge";
 const useCharacterSync = () => {
   const setPose = useCharacterStore((state) => state.setPose);
   const showBubble = useCharacterStore((state) => state.showBubble);
+  const setContext = useCharacterStore((state) => state.setContext);
 
   useEffect(() => {
     const offPose = on("pose", setPose);
     const offBubble = on("bubble", showBubble);
+    const offContext = on("context", setContext);
     return () => {
       offPose();
       offBubble();
+      offContext();
     };
-  }, [setPose, showBubble]);
+  }, [setPose, showBubble, setContext]);
 };
 
 export default useCharacterSync;

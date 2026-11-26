@@ -2,6 +2,9 @@
 import NameTag from "@/components/NameTag";
 import Sprite from "@/components/Sprite";
 
+// Partials
+import HpBar from "./HpBar";
+
 // Hooks
 import useFrame from "@/hooks/useFrame";
 
@@ -42,6 +45,7 @@ const BuddyBody = ({ name, color }) => {
       onPointerUp={pointerUp}
       onContextMenu={contextMenu}
     >
+      <HpBar />
       <NameTag name={name} state={pose.state} />
       <Sprite color={color} pose={pose} frame={frame} px={6} />
     </div>

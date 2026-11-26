@@ -28,15 +28,20 @@ let hookPort;
 let settingsFile;
 let quitting = false;
 
-// Claude Code hooks POST /<buddyId>/<event> to this server
+// Claude Code hooks (and the status line wrapper) POST /<buddyId>/<event> to this server
 const startHookServer = () =>
   new Promise((resolve) => {
     const server = http.createServer((req, res) => {
       const [, id, event] = req.url.split("/");
-      res.end("ok");
-      const buddy = buddies.get(id);
-      if (!buddy) return;
-      onHook(buddy, event);
+      let body = "";
+      req.on("data", (chunk) => (body += chunk));
+      req.on("end", () => {
+        res.end("ok");
+        const buddy = buddies.get(id);
+        if (!buddy) return;
+        if (event === "status") return onStatusLine(buddy, body);
+        onHook(buddy, event);
+      });
     });
     server.listen(0, "127.0.0.1", () => resolve(server.address().port));
   });
@@ -46,6 +51,8 @@ const writeSettings = () => {
     hooks: [{ type: "command", command: `curl -s -m 2 -X POST "http://127.0.0.1:$CODEBUDDY_PORT/$CODEBUDDY_ID/${event}" >/dev/null 2>&1 || true` }],
   });
   const settings = {
+    // only Claude Code's status line gets the real context usage, so it goes through statusline.sh
+    statusLine: { type: "command", command: `sh '${writeStatusLineScript()}'`, padding: 0 },
     hooks: {
       UserPromptSubmit: [cmd("working")],
       PostToolUse: [{ matcher: "*", ...cmd("working") }],
@@ -55,6 +62,43 @@ const writeSettings = () => {
   };
   settingsFile = path.join(app.getPath("userData"), "hooks.json");
   fs.writeFileSync(settingsFile, JSON.stringify(settings));
+};
+
+// posts the status line JSON to the buddy (for its HP bar), then runs the user's own status line unchanged
+const writeStatusLineScript = () => {
+  const file = path.join(app.getPath("userData"), "statusline.sh");
+  fs.writeFileSync(
+    file,
+    `input=$(cat)
+printf '%s' "$input" | curl -s -m 1 -X POST --data-binary @- "http://127.0.0.1:$CODEBUDDY_PORT/$CODEBUDDY_ID/status" >/dev/null 2>&1 &
+[ -n "$CODEBUDDY_STATUSLINE" ] && printf '%s' "$input" | sh -c "$CODEBUDDY_STATUSLINE"
+exit 0
+`
+  );
+  return file;
+};
+
+// shortcut: only the user-level ~/.claude/settings.json status line is chained; project-level ones are skipped
+const userStatusLine = () => {
+  try {
+    const settings = JSON.parse(fs.readFileSync(path.join(app.getPath("home"), ".claude", "settings.json"), "utf8"));
+    return settings.statusLine?.command || "";
+  } catch {
+    return "";
+  }
+};
+
+// context used, as Claude Code reports it to the status line; drives the HP bar over the buddy
+const onStatusLine = (buddy, body) => {
+  let used;
+  try {
+    used = JSON.parse(body).context_window?.used_percentage;
+  } catch {
+    return;
+  }
+  if (typeof used !== "number" || used === buddy.context) return;
+  buddy.context = used;
+  buddy.charWin.webContents.send("context", used);
 };
 
 const onHook = (buddy, event) => {
@@ -289,7 +333,7 @@ const toggleChat = (buddy) => {
 // strip the parent Claude session's markers when the app itself is launched from inside Claude Code
 const INHERITED = ["CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_SESSION_ATTENDED", "CLAUDE_CODE_CHILD_NOTES_DIR", "CLAUDE_CODE_MESSAGING_SOCKET", "CLAUDE_CODE_MESSAGING_TOKEN", "CLAUDE_CODE_EXECPATH", "CLAUDE_PID"];
 const childEnv = (id) => {
-  const env = { ...process.env, CODEBUDDY_ID: id, CODEBUDDY_PORT: String(hookPort) };
+  const env = { ...process.env, CODEBUDDY_ID: id, CODEBUDDY_PORT: String(hookPort), CODEBUDDY_STATUSLINE: userStatusLine() };
   INHERITED.forEach((k) => delete env[k]);
   return env;
 };

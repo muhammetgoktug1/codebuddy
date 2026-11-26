@@ -8,7 +8,7 @@
 
 .bubble {
   position: absolute;
-  bottom: 80px;
+  bottom: 92px;
   left: 50%;
   opacity: 0;
   transform: translate(-50%, 8px);
@@ -23,7 +23,7 @@
 
 .menu {
   position: absolute;
-  bottom: 76px;
+  bottom: 88px;
   left: 50%;
   transform: translateX(-50%);
 }
@@ -58,6 +58,35 @@
 .confirm:hover {
   background: var(--danger);
   color: var(--ink);
+}
+
+// pixel HP bar over the name tag
+.hp {
+  @include px(2px);
+  @include hard-shadow(2px);
+  display: flex;
+  gap: 1px;
+  padding: 2px;
+  background: var(--ink);
+}
+
+.hpCell {
+  width: 5px;
+  height: 5px;
+  background: var(--line);
+}
+
+// plenty left: the buddy's own color; yellow and red are the warnings
+.hpHigh {
+  background: var(--buddy);
+}
+
+.hpMid {
+  background: var(--wait);
+}
+
+.hpLow {
+  background: var(--danger);
 }
 
 .body {

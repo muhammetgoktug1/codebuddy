@@ -11,8 +11,11 @@ const useCharacterStore = create((set, get) => ({
   bubble: { kind: "done", text: "", ms: 0, visible: false },
   menuOpen: false,
   dragging: false,
+  // share of Claude's context window in use; unknown until the status line first reports it
+  context: { known: false, used: 0 },
 
   setPose: (pose) => set({ pose }),
+  setContext: (used) => set({ context: { known: true, used } }),
   showBubble: ({ kind, text, ms }) => set({ bubble: { kind, text, ms: ms || 6000, visible: true } }),
   hideBubble: () => set((state) => ({ bubble: { ...state.bubble, visible: false } })),
 
