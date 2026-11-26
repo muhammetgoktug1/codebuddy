@@ -131,19 +131,30 @@
   transform: translateX(-50%);
 }
 
-.chat {
+// chat and terminal side by side, the way the app splits them
+.chat,
+.shell {
   position: absolute;
-  right: 40px;
   bottom: 214px;
-  width: 470px;
-  height: 236px;
+  height: 196px;
+  --buddy: #d97757;
 }
 
-.chatPanel {
+.chat {
+  left: 520px;
+  width: 420px;
+}
+
+.shell {
+  left: 946px;
+  width: 300px;
+}
+
+.window {
   height: 100%;
 }
 
-.chatInner {
+.windowInner {
   display: flex;
   flex-direction: column;
 }
@@ -152,9 +163,10 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  height: 30px;
-  padding: 0 10px;
+  height: 34px;
+  padding: 0 6px 0 10px;
   border-bottom: 3px solid var(--line);
+  white-space: nowrap;
 
   b {
     @include pixel-text(11px, 700);
@@ -162,6 +174,8 @@
 
   small {
     flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font: 10px var(--mono-font);
     color: var(--muted);
   }
@@ -206,6 +220,10 @@
   clip-path: polygon(0 0, 33% 0, 100% 50%, 33% 100%, 0 100%, 67% 50%);
 }
 
+.blank {
+  width: 6px;
+}
+
 .ok {
   width: 6px;
   height: 6px;
@@ -227,7 +245,7 @@
 .chatTail {
   position: absolute;
   top: calc(100% - 1px);
-  left: 296px;
+  left: 210px;
   width: 18px;
   height: 15px;
   transform: translateX(-50%);
