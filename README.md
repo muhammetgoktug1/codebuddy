@@ -49,6 +49,7 @@ busy, who's waiting for you and who's finished, without leaving what you're doin
 - **Tells you when it's done.** A pixel speech bubble (`All done!`, `Waiting for you`) plus a macOS notification if you're looking elsewhere. Click the notification to jump into that buddy's chat.
 - **Drag and throw.** Grab a buddy, toss it across the screen, watch it bounce off the edges and land. Picking one up tucks the open chat away.
 - **Everywhere you are.** Visible on every Space and over full-screen apps; the floor drops to the screen edge when the Dock is hidden.
+- **Comes back after a restart.** Quit CodeBuddy and open it again: every buddy returns and picks up its own conversation. Ending a buddy's session is what removes it.
 - **Continue last session.** Tick one box and the buddy picks up the folder's latest conversation with `claude --continue`.
 - **Drop files in.** Drag files or screenshots onto the chat panel. Images come in as `[Image #N]`, just like in a regular terminal.
 
@@ -185,7 +186,6 @@ assets/                   README images (generated)
 ## Known limitations
 
 - **macOS only, primary display only.** Buddies roam the main screen.
-- **Sessions don't survive a restart.** Quitting CodeBuddy ends its sessions. Use **Continue last session** to pick them back up.
 - **Full-screen detection is a heuristic.** A window manually stretched down over the Dock counts as full-screen.
 - **Dropping files onto the buddy itself doesn't work yet.** Drop them onto its open chat panel.
 - **Only your user-level status line is chained.** A status line set in a project's `.claude/settings.json` is replaced by your user-level one in that buddy's terminal.
