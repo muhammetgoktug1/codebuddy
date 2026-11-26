@@ -12,6 +12,7 @@
   <img alt="macOS" src="https://img.shields.io/badge/macOS-Apple%20Silicon-1c1c22?style=flat-square&logo=apple&logoColor=white">
   <img alt="Electron" src="https://img.shields.io/badge/Electron-45-1c1c22?style=flat-square&logo=electron&logoColor=9FEAF9">
   <img alt="Claude Code" src="https://img.shields.io/badge/Claude%20Code-required-D97757?style=flat-square">
+  <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-4CBF7A?style=flat-square">
 </p>
 
 ---
@@ -171,3 +172,7 @@ assets/                   README images (generated)
 - **Sessions don't survive a restart.** Quitting CodeBuddy ends its sessions. Use **Continue last session** to pick them back up.
 - **Full-screen detection is a heuristic.** A window manually stretched down over the Dock counts as full-screen.
 - **Dropping files onto the buddy itself doesn't work yet.** Drop them onto its open chat panel.
+
+## License
+
+[MIT](LICENSE)
