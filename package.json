@@ -1,0 +1,65 @@
+{
+  "name": "codebuddy",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "main": "main.js",
+  "scripts": {
+    "start": "next build && electron .",
+    "postinstall": "chmod +x node_modules/node-pty/prebuilds/darwin-*/spawn-helper && swiftc -O native/spacewatch.swift -o native/spacewatch",
+    "build:native": "swiftc -O native/spacewatch.swift -o native/spacewatch",
+    "assets": "next build && electron scripts/render-assets.mjs",
+    "dist": "npm run build:native && next build && electron-builder --mac",
+    "build:ui": "next build",
+    "dist:signed": "npm run build:native && next build && electron-builder --mac -c.mac.identity=\"FRONTEKIP YAZILIM LIMITED SIRKETI (M42CJ4M26H)\""
+  },
+  "devDependencies": {
+    "@fontsource/silkscreen": "^5.3.0",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "next": "^16.4.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sass": "^1.108.2",
+    "zustand": "^5.1.0"
+  },
+  "dependencies": {
+    "node-pty": "^1.1.0"
+  },
+  "productName": "CodeBuddy",
+  "description": "Pixel desktop buddies for your Claude Code sessions.",
+  "build": {
+    "appId": "dev.codebuddy.app",
+    "productName": "CodeBuddy",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.cjs",
+      "lib/**",
+      "out/**",
+      "native/spacewatch",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "native/spacewatch",
+      "node_modules/node-pty/**"
+    ],
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.developer-tools",
+      "icon": "build/icon.png",
+      "identity": "-",
+      "extendInfo": {
+        "LSUIElement": true
+      },
+      "hardenedRuntime": false
+    }
+  }
+}
