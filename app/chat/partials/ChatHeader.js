@@ -1,6 +1,6 @@
 // Components
 import StatusDot from "@/components/StatusDot";
-import CloseButton from "@/components/CloseButton";
+import IconButton from "@/components/IconButton";
 
 // Store
 import useChatStore from "@/store/useChatStore";
@@ -16,8 +16,8 @@ import Styles from "../styles.module.scss";
 const ChatHeader = ({ name, cwd }) => {
   const status = useChatStore((state) => state.status);
 
-  // the × only hides the panel; the session keeps working
-  const close = () => send("close-chat");
+  // only hides the panel (and its terminals); the session keeps working
+  const minimize = () => send("close-chat");
 
   return (
     <header className={Styles.header}>
@@ -25,7 +25,7 @@ const ChatHeader = ({ name, cwd }) => {
       <span className={Styles.name}>{name}</span>
       <span className={Styles.cwd}>{cwd}</span>
       <span className={cx(Styles.status, Styles[status])}>{STATUS_LABEL[status]}</span>
-      <CloseButton onClick={close} />
+      <IconButton icon="minimize" label="Minimize" onClick={minimize} />
     </header>
   );
 };

@@ -14,6 +14,9 @@ const preload = path.join(dir, "preload.cjs");
 const CHAR_W = 160;
 const CHAR_H = 130;
 const CHAT_W = 760;
+const TAB_W = 40; // the "+" tab hangs off the chat panel's right edge, inside the chat window
+const SHELL_MIN_W = 380; // initial size only; the terminal is laid out to half the screen
+const WIN_GAP = 6;
 const CHAT_H = 520;
 const FPS = 30;
 const GRAVITY = 0.9;
@@ -190,15 +193,36 @@ const walk = (buddy, left, right, now) => {
 // only one chat is open at a time: it pops up above its buddy, tail pointing at the buddy's head
 let openId;
 
+// chat alone: centered over the buddy, kept on screen
+const soloRow = (center, left, right) => {
+  const width = CHAT_W + TAB_W;
+  return { chatX: Math.round(Math.max(left, Math.min(center - CHAT_W / 2, right - width))), chatW: width };
+};
+
+// chat + terminal: they split the screen in half; the chat takes the buddy's half so its tail can reach it
+const splitRow = (center, left, right) => {
+  const half = Math.floor((right - left - WIN_GAP) / 2);
+  const rest = right - left - WIN_GAP - half;
+  if (center > (left + right) / 2) return { shellX: left, shellW: half, chatX: left + half + WIN_GAP, chatW: rest };
+  return { chatX: left, chatW: half, shellX: left + half + WIN_GAP, shellW: rest };
+};
+
 const layoutChat = () => {
   const buddy = buddies.get(openId);
   if (!buddy) return;
   const { workArea } = screen.getPrimaryDisplay();
-  const center = buddy.x + CHAR_W / 2;
-  const x = Math.round(Math.max(workArea.x + 8, Math.min(center - CHAT_W / 2, workArea.x + workArea.width - CHAT_W - 8)));
+  const left = workArea.x + 8;
+  const right = workArea.x + workArea.width - 8;
   const y = Math.round(Math.max(workArea.y, ground().floor + 52 - CHAT_H));
-  buddy.chatWin.setPosition(x, y);
-  buddy.chatWin.webContents.send("anchor", Math.round(Math.max(24, Math.min(center - x, CHAT_W - 32))));
+  const center = buddy.x + CHAR_W / 2;
+  const shellOpen = Boolean(buddy.shell?.visible);
+  const row = shellOpen ? splitRow(center, left, right) : soloRow(center, left, right);
+  buddy.chatWin.setBounds({ x: row.chatX, y, width: row.chatW, height: CHAT_H });
+  if (shellOpen) buddy.shell.win.setBounds({ x: row.shellX, y, width: row.shellW, height: CHAT_H });
+  // the panel is the chat window minus the tab strip on its right (the tab is gone while the terminal is open)
+  const panelW = row.chatW - (shellOpen ? 0 : TAB_W);
+  buddy.chatWin.webContents.send("anchor", Math.round(Math.max(24, Math.min(center - row.chatX, panelW - 32))));
+  buddy.chatWin.webContents.send("shell-state", shellOpen);
 };
 
 const openChat = (buddy) => {
@@ -206,12 +230,55 @@ const openChat = (buddy) => {
   openId = buddy.id;
   if (previous && previous !== buddy) previous.chatWin.hide();
   layoutChat();
+  if (buddy.shell?.visible) buddy.shell.win.showInactive();
   buddy.chatWin.show();
   buddy.chatWin.focus();
 };
 
+// the terminal hides with its chat and comes back with it
 const forgetChat = (buddy) => {
+  buddy.shell?.win.hide();
   if (openId === buddy.id) openId = undefined;
+};
+
+// the buddy's terminal: its own pixel window right of the chat, toggled by the tab on the chat's edge.
+// Toggling only hides it, so the shell session survives; its × (or `exit`) really ends it.
+const toggleShell = (buddy) => {
+  if (!buddy.shell) return createShell(buddy);
+  buddy.shell.visible = !buddy.shell.visible;
+  layoutChat();
+  if (!buddy.shell.visible) return buddy.shell.win.hide();
+  buddy.shell.win.show();
+};
+
+const createShell = (buddy) => {
+  const win = new BrowserWindow({
+    width: SHELL_MIN_W,
+    height: CHAT_H,
+    show: false,
+    frame: false,
+    transparent: true,
+    hasShadow: false,
+    resizable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    webPreferences: { preload },
+  });
+  win.setAlwaysOnTop(true, "floating");
+  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  win.loadURL(appUrl("shell", { name: buddy.name, cwd: buddy.cwd.replace(app.getPath("home"), "~"), color: buddy.color }));
+  buddy.shell = { win, proc: undefined, visible: true };
+  layoutChat();
+  win.show();
+};
+
+const closeShell = (buddy) => {
+  const { shell } = buddy;
+  if (!shell) return;
+  buddy.shell = undefined;
+  try { shell.proc?.kill(); } catch {}
+  if (!shell.win.isDestroyed()) shell.win.destroy();
+  if (buddy.id === openId) layoutChat();
 };
 
 const toggleChat = (buddy) => {
@@ -291,6 +358,7 @@ const createBuddy = ({ name, cwd, color, resume }) => {
     state: "idle", dir: "right", moving: false, airborne: true,
     x: left + Math.random() * (right - left), y: floor - 200, vy: 0,
     target: 0, pauseUntil: Date.now() + 1500,
+    shell: undefined,
     vx: 0, drag: undefined, mood: "normal", moodUntil: 0, nextEmote: Date.now() + 15000,
     pending: [], ready: false,
   };
@@ -317,11 +385,15 @@ const removeBuddy = (buddy) => {
   buddy.charWin.destroy();
   buddy.chatWin.destroy();
   try { buddy.proc.kill(); } catch {}
+  closeShell(buddy);
   forgetChat(buddy);
   refreshTray();
 };
 
 const byEvent = (e) => [...buddies.values()].find((b) => b.charWin.webContents === e.sender || b.chatWin.webContents === e.sender);
+
+// the buddy that owns a terminal window
+const shellOwner = (e) => [...buddies.values()].find((b) => b.shell?.win.webContents === e.sender);
 
 ipcMain.on("chat-ready", (e) => {
   const buddy = byEvent(e);
@@ -341,6 +413,39 @@ ipcMain.on("toggle-chat", (e) => {
   toggleChat(buddy);
 });
 ipcMain.on("close-chat", (e) => byEvent(e)?.chatWin.hide());
+
+ipcMain.on("toggle-shell", (e) => {
+  const buddy = byEvent(e);
+  if (!buddy) return;
+  toggleShell(buddy);
+});
+// the terminal window reports its size once xterm is up; the shell starts at that size
+ipcMain.on("shell-open", (e, { cols, rows }) => {
+  const buddy = shellOwner(e);
+  if (!buddy || buddy.shell.proc) return;
+  const { shell } = buddy;
+  try {
+    shell.proc = pty.spawn(process.env.SHELL, ["-l"], { name: "xterm-256color", cols, rows, cwd: buddy.cwd, env: childEnv(buddy.id) });
+  } catch (err) {
+    dialog.showErrorBox("Could not open terminal", err.message);
+    closeShell(buddy);
+    return;
+  }
+  shell.proc.onData((data) => {
+    if (!shell.win.isDestroyed()) shell.win.webContents.send("shell-data", data);
+  });
+  shell.proc.onExit(() => {
+    if (quitting || buddy.shell !== shell) return;
+    closeShell(buddy);
+  });
+});
+ipcMain.on("shell-input", (e, data) => shellOwner(e)?.shell.proc?.write(data));
+ipcMain.on("shell-resize", (e, { cols, rows }) => shellOwner(e)?.shell.proc?.resize(cols, rows));
+ipcMain.on("shell-close", (e) => {
+  const buddy = shellOwner(e);
+  if (!buddy) return;
+  closeShell(buddy);
+});
 ipcMain.on("drag-start", (e) => {
   const buddy = byEvent(e);
   if (!buddy) return;
@@ -442,7 +547,10 @@ const refreshTray = () => {
 
 app.on("before-quit", () => {
   quitting = true;
-  buddies.forEach((b) => b.proc.kill());
+  buddies.forEach((b) => {
+    b.proc.kill();
+    b.shell?.proc?.kill();
+  });
 });
 app.on("window-all-closed", () => {}); // stay alive in the menu bar
 

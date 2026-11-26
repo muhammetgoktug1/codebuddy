@@ -1,0 +1,11 @@
+.term {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 8px 4px 4px 12px;
+  user-select: text;
+
+  :global(.xterm-viewport)::-webkit-scrollbar {
+    width: 0;
+  }
+}

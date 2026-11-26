@@ -1,0 +1,45 @@
+@use "pixel" as *;
+
+// same height and bottom inset as the chat panel so the row lines up
+.stage {
+  position: absolute;
+  inset: 0 8px 18px 0;
+}
+
+.panel {
+  height: 100%;
+}
+
+.inner {
+  display: flex;
+  flex-direction: column;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  height: 38px;
+  padding: 0 8px 0 14px;
+  border-bottom: 3px solid var(--line);
+}
+
+.prompt {
+  flex: none;
+  fill: var(--buddy);
+}
+
+.name {
+  @include pixel-text(13px, 700);
+  white-space: nowrap;
+}
+
+.cwd {
+  flex: 1;
+  overflow: hidden;
+  font: 11px var(--mono-font);
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

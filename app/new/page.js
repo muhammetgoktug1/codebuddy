@@ -5,7 +5,7 @@ import { useEffect } from "react";
 // Components
 import PixelFrame from "@/components/PixelFrame";
 import StatusDot from "@/components/StatusDot";
-import CloseButton from "@/components/CloseButton";
+import IconButton from "@/components/IconButton";
 
 // Partials
 import BuddyForm from "./partials/BuddyForm";
@@ -43,7 +43,7 @@ const NewBuddyPage = () => {
         <header className={Styles.header}>
           <StatusDot size={8} />
           <h1 className={Styles.title}>New buddy</h1>
-          <CloseButton onClick={close} />
+          <IconButton icon="close" label="Close" onClick={close} />
         </header>
         <BuddyForm />
       </PixelFrame>

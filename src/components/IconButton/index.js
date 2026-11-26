@@ -1,0 +1,19 @@
+// Styles
+import Styles from "./styles.module.scss";
+
+// 5x5 pixel glyphs, drawn as paths (never text characters)
+const ICONS = {
+  close: "M0 0h1v1H0zM4 0h1v1H4zM1 1h1v1H1zM3 1h1v1H3zM2 2h1v1H2zM1 3h1v1H1zM3 3h1v1H3zM0 4h1v1H0zM4 4h1v1H4z",
+  minimize: "M0 4h5v1H0z",
+  terminal: "M0 0h1v1H0zM1 1h1v1H1zM0 2h1v1H0zM2 4h3v1H2z",
+};
+
+const IconButton = ({ icon, label, onClick, className }) => (
+  <button type="button" className={className || Styles.button} onClick={onClick} aria-label={label}>
+    <svg viewBox="0 0 5 5" width="10" height="10" shapeRendering="crispEdges">
+      <path d={ICONS[icon]} />
+    </svg>
+  </button>
+);
+
+export default IconButton;

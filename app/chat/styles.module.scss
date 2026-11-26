@@ -5,6 +5,11 @@
   inset: 0 8px 18px 0;
 }
 
+// room for the terminal tab on the right (the window is TAB_W wider than the panel)
+.withTab {
+  right: 48px;
+}
+
 .panel {
   height: 100%;
 }
@@ -55,16 +60,37 @@
   color: var(--ink);
 }
 
-.term {
-  flex: 1;
-  min-height: 0;
-  padding: 8px 4px 4px 12px;
-  user-select: text;
+// terminal tab outside the panel, on its right edge (the window is TAB_W wider than the panel)
+.terminalTab {
+  @include hard-shadow(3px);
+  position: absolute;
+  top: 0;
+  right: -37px;
+}
 
-  :global(.xterm-viewport)::-webkit-scrollbar {
-    width: 0;
+.tabButton {
+  @include px(2px);
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: var(--buddy);
+  cursor: pointer;
+
+  svg {
+    width: 14px;
+    height: 14px;
+    fill: var(--ink);
+  }
+
+  &:hover {
+    filter: brightness(1.12);
   }
 }
+
+
 
 // pixel staircase tail pointing down at the buddy
 .tail {

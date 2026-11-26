@@ -6,16 +6,17 @@ import { send, on, pathForFile } from "@/utils/bridge";
 import { escapePath } from "@/utils/shortcuts";
 
 // Styles
-import Styles from "../styles.module.scss";
+import Styles from "./styles.module.scss";
 
 // Shift+Enter sends ESC+CR, the sequence Claude Code reads as a newline (what /terminal-setup configures)
-const shiftEnter = (e) => {
+const shiftEnter = (channel) => (e) => {
   if (e.key !== "Enter" || !e.shiftKey) return true;
-  if (e.type === "keydown") send("pty-input", "\x1b\r");
+  if (e.type === "keydown") send(`${channel}-input`, "\x1b\r");
   return false;
 };
 
-const setup = async (el, color) => {
+// one xterm wired to a pty in the main process over `${channel}-input|data|resize`
+const setup = async (el, { color, channel, onReady, claude }) => {
   const [{ Terminal }, { FitAddon }] = await Promise.all([import("@xterm/xterm"), import("@xterm/addon-fit")]);
   const term = new Terminal({
     fontFamily: "Menlo, monospace",
@@ -27,57 +28,57 @@ const setup = async (el, color) => {
   const fit = new FitAddon();
   term.loadAddon(fit);
   term.open(el);
-  term.attachCustomKeyEventHandler(shiftEnter);
+  if (claude) term.attachCustomKeyEventHandler(shiftEnter(channel));
 
   const resize = () => {
     fit.fit();
-    send("pty-resize", { cols: term.cols, rows: term.rows });
+    send(`${channel}-resize`, { cols: term.cols, rows: term.rows });
   };
 
-  // dropped files are pasted (not typed) like in a real terminal, so image paths become [Image #N]
+  // dropped files are pasted (not typed) like in a real terminal, so image paths become [Image #N] in Claude
   const drop = (e) => {
     e.preventDefault();
+    e.stopPropagation();
     const paths = [...e.dataTransfer.files].map(pathForFile).filter(Boolean);
     if (!paths.length) return;
     term.paste(`${paths.map(escapePath).join(" ")} `);
     term.focus();
   };
-  const dragOver = (e) => e.preventDefault();
   const focus = () => term.focus();
 
-  const dataSub = term.onData((data) => send("pty-input", data));
-  const offPty = on("pty-data", (data) => term.write(data));
-  window.addEventListener("resize", resize);
-  window.addEventListener("focus", focus);
-  document.addEventListener("dragover", dragOver);
-  document.addEventListener("drop", drop);
+  const dataSub = term.onData((data) => send(`${channel}-input`, data));
+  const offPty = on(`${channel}-data`, (data) => term.write(data));
+  // follow the element, not the window: the layout around it can change size on its own
+  const observer = new ResizeObserver(resize);
+  observer.observe(el);
+  el.addEventListener("drop", drop);
+  if (claude) window.addEventListener("focus", focus);
 
-  resize();
+  fit.fit();
   term.focus();
-  send("chat-ready");
+  onReady(term);
 
   return () => {
     dataSub.dispose();
     offPty();
-    window.removeEventListener("resize", resize);
+    observer.disconnect();
+    el.removeEventListener("drop", drop);
     window.removeEventListener("focus", focus);
-    document.removeEventListener("dragover", dragOver);
-    document.removeEventListener("drop", drop);
     term.dispose();
   };
 };
 
-const TerminalView = ({ color }) => {
+const Terminal = ({ color, channel, onReady, claude = false }) => {
   const el = useRef();
 
   useEffect(() => {
-    const teardown = setup(el.current, color);
+    const teardown = setup(el.current, { color, channel, onReady, claude });
     return () => {
       teardown.then((dispose) => dispose());
     };
-  }, [color]);
+  }, [color, channel, onReady, claude]);
 
   return <div ref={el} className={Styles.term} />;
 };
 
-export default TerminalView;
+export default Terminal;

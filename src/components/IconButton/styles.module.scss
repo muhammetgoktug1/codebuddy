@@ -1,6 +1,6 @@
 @use "pixel" as *;
 
-.close {
+.button {
   @include px(2px);
   display: grid;
   place-items: center;
