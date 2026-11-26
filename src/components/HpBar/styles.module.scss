@@ -1,0 +1,29 @@
+@use "pixel" as *;
+
+.hp {
+  @include px(2px);
+  @include hard-shadow(2px);
+  display: flex;
+  gap: 1px;
+  padding: 2px;
+  background: var(--ink);
+}
+
+.cell {
+  width: 5px;
+  height: 5px;
+  background: var(--line);
+}
+
+// plenty left: the buddy's own color; yellow and red are the warnings
+.high {
+  background: var(--buddy);
+}
+
+.mid {
+  background: var(--wait);
+}
+
+.low {
+  background: var(--danger);
+}

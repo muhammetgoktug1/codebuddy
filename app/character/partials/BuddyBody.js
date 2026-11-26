@@ -1,9 +1,7 @@
 // Components
+import HpBar from "@/components/HpBar";
 import NameTag from "@/components/NameTag";
 import Sprite from "@/components/Sprite";
-
-// Partials
-import HpBar from "./HpBar";
 
 // Hooks
 import useFrame from "@/hooks/useFrame";
@@ -18,6 +16,7 @@ import Styles from "../styles.module.scss";
 const BuddyBody = ({ name, color }) => {
   const frame = useFrame();
   const pose = useCharacterStore((state) => state.pose);
+  const context = useCharacterStore((state) => state.context);
   const { hoverEnter, hoverLeave, startDrag, endDrag, openMenu } = useCharacterStore.getState();
 
   const pointerDown = (e) => {
@@ -45,7 +44,7 @@ const BuddyBody = ({ name, color }) => {
       onPointerUp={pointerUp}
       onContextMenu={contextMenu}
     >
-      <HpBar />
+      {context.known && <HpBar used={context.used} />}
       <NameTag name={name} state={pose.state} />
       <Sprite color={color} pose={pose} frame={frame} px={6} />
     </div>
