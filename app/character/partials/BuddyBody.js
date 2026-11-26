@@ -42,6 +42,7 @@ const BuddyBody = ({ name, color }) => {
       onMouseLeave={hoverLeave}
       onPointerDown={pointerDown}
       onPointerUp={pointerUp}
+      onLostPointerCapture={endDrag}
       onContextMenu={contextMenu}
     >
       {context.known && <HpBar used={context.used} />}

@@ -141,7 +141,11 @@ const watchSpaces = () => {
   const watcher = spawn(path.join(dir.replace("app.asar", "app.asar.unpacked"), "native", "spacewatch"));
   watcher.on("error", (err) => console.error("spacewatch unavailable, buddies stay above the Dock:", err.message));
   watcher.stdout.on("data", (data) => {
-    fullscreen = data.toString().trim().split("\n").pop() === "fullscreen";
+    const lines = data.toString().trim().split("\n");
+    const space = lines.filter((l) => l !== "mouseup").pop();
+    if (space) fullscreen = space === "fullscreen";
+    // a release outside our windows (e.g. over the menu bar) never reaches the buddy, so the helper reports it
+    if (lines.includes("mouseup")) buddies.forEach(endDrag);
   });
   app.on("will-quit", () => watcher.kill());
 };
@@ -503,7 +507,12 @@ ipcMain.on("drag-start", (e) => {
 // a release without movement is a click: hop and toggle the chat; otherwise it's a throw
 ipcMain.on("drag-end", (e) => {
   const buddy = byEvent(e);
-  if (!buddy?.drag) return;
+  if (!buddy) return;
+  endDrag(buddy);
+});
+
+const endDrag = (buddy) => {
+  if (!buddy.drag) return;
   const { moved } = buddy.drag;
   buddy.drag = undefined;
   buddy.target = buddy.x;
@@ -515,7 +524,7 @@ ipcMain.on("drag-end", (e) => {
   buddy.vx = 0;
   buddy.vy = -12;
   toggleChat(buddy);
-});
+};
 ipcMain.on("menu", (e, open) => {
   const buddy = byEvent(e);
   if (!buddy) return;

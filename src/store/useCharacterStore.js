@@ -35,6 +35,7 @@ const useCharacterStore = create((set, get) => ({
     send("drag-start");
   },
   endDrag: () => {
+    if (!get().dragging) return;
     set({ dragging: false });
     send("drag-end");
   },

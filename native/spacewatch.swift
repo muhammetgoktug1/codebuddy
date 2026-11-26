@@ -1,4 +1,5 @@
-// Prints "fullscreen" or "desktop" whenever the active Space (or front app) changes.
+// Prints "fullscreen" or "desktop" whenever the active Space (or front app) changes, and "mouseup" on every
+// left mouse release anywhere on screen.
 // Electron's workArea does not change in full-screen Spaces, so the buddies' floor is decided here.
 import AppKit
 
@@ -30,5 +31,12 @@ for name in [NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.didActiva
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { check() }
   }
 }
+// a buddy dropped outside our windows (e.g. over the menu bar) never sees its mouse-up; report every release
+// so the app can end a drag that would otherwise stick to the cursor (mouse monitors need no permission)
+NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { _ in
+  print("mouseup")
+  fflush(stdout)
+}
+
 check()
 RunLoop.main.run()
