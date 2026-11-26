@@ -297,6 +297,7 @@ const toggleShell = (buddy) => {
 
 const createShell = (buddy) => {
   const win = new BrowserWindow({
+    type: "panel",
     width: SHELL_MIN_W,
     height: CHAT_H,
     show: false,
@@ -373,7 +374,9 @@ const createBuddy = ({ name, cwd, color, resume }) => {
   charWin.setIgnoreMouseEvents(true, { forward: true });
   charWin.loadURL(appUrl("character", { id, name, color }));
 
+  // panel = NSPanel: opens over a full-screen app in the current Space instead of jumping to the desktop
   const chatWin = new BrowserWindow({
+    type: "panel",
     width: CHAT_W,
     height: CHAT_H,
     title: name,
@@ -542,6 +545,7 @@ ipcMain.on("create-buddy", (e, data) => {
 const openNewWindow = () => {
   if (newWin) return newWin.focus();
   newWin = new BrowserWindow({
+    type: "panel",
     width: 440,
     height: 420,
     title: "New Buddy",
