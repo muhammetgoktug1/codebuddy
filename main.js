@@ -27,6 +27,27 @@ let newWin;
 let hookPort;
 let settingsFile;
 let quitting = false;
+let savedFile;
+
+// session ids end up in a shell command, so only plain uuid-like ids are accepted
+const SESSION_ID = /^[0-9a-f-]{8,64}$/i;
+
+// buddies survive a restart: name, folder, color and Claude session, so each one resumes its conversation
+const saveBuddies = () => {
+  const list = [...buddies.values()].map(({ name, cwd, color, sessionId }) => ({ name, cwd, color, sessionId }));
+  fs.writeFileSync(savedFile, JSON.stringify(list, null, 2));
+};
+
+const restoreBuddies = () => {
+  let list = [];
+  try {
+    list = JSON.parse(fs.readFileSync(savedFile, "utf8"));
+  } catch {
+    return false;
+  }
+  list.filter((b) => b?.name && b.cwd && fs.existsSync(b.cwd)).forEach((b) => createBuddy({ ...b, restoring: true }));
+  return buddies.size > 0;
+};
 
 // Claude Code hooks (and the status line wrapper) POST /<buddyId>/<event> to this server
 const startHookServer = () =>
@@ -40,7 +61,9 @@ const startHookServer = () =>
         const buddy = buddies.get(id);
         if (!buddy) return;
         if (event === "status") return onStatusLine(buddy, body);
-        onHook(buddy, event);
+        // only hooks: the status line already reports a session before any message, and Claude doesn't save those
+        rememberSession(buddy, body);
+        onHook(buddy, event, body);
       });
     });
     server.listen(0, "127.0.0.1", () => resolve(server.address().port));
@@ -48,7 +71,7 @@ const startHookServer = () =>
 
 const writeSettings = () => {
   const cmd = (event) => ({
-    hooks: [{ type: "command", command: `curl -s -m 2 -X POST "http://127.0.0.1:$CODEBUDDY_PORT/$CODEBUDDY_ID/${event}" >/dev/null 2>&1 || true` }],
+    hooks: [{ type: "command", command: `curl -s -m 2 -X POST --data-binary @- "http://127.0.0.1:$CODEBUDDY_PORT/$CODEBUDDY_ID/${event}" >/dev/null 2>&1 || true` }],
   });
   const settings = {
     // only Claude Code's status line gets the real context usage, so it goes through statusline.sh
@@ -86,6 +109,19 @@ const userStatusLine = () => {
   } catch {
     return "";
   }
+};
+
+// hook and status line payloads carry Claude's session id; saved so the buddy can resume it after a restart
+const rememberSession = (buddy, body) => {
+  let sessionId;
+  try {
+    sessionId = JSON.parse(body).session_id;
+  } catch {
+    return;
+  }
+  if (!SESSION_ID.test(sessionId || "") || sessionId === buddy.sessionId) return;
+  buddy.sessionId = sessionId;
+  saveBuddies();
 };
 
 // context used, as Claude Code reports it to the status line; drives the HP bar over the buddy
@@ -343,13 +379,13 @@ const childEnv = (id) => {
   return env;
 };
 
-const createBuddy = ({ name, cwd, color, resume }) => {
+const createBuddy = ({ name, cwd, color, resume, sessionId, restoring }) => {
   const id = Math.random().toString(36).slice(2, 10);
   const { left, right, floor } = ground();
 
   let proc;
   try {
-    proc = pty.spawn(process.env.SHELL, ["-l", "-i", "-c", `exec claude --settings '${settingsFile}'${resume ? " --continue" : ""}`], {
+    proc = pty.spawn(process.env.SHELL, ["-l", "-i", "-c", `exec claude --settings '${settingsFile}'${claudeResumeFlag({ resume, sessionId })}`], {
       name: "xterm-256color",
       cols: 100,
       rows: 30,
@@ -409,7 +445,7 @@ const createBuddy = ({ name, cwd, color, resume }) => {
     state: "idle", dir: "right", moving: false, airborne: true,
     x: left + Math.random() * (right - left), y: floor - 200, vy: 0,
     target: 0, pauseUntil: Date.now() + 1500,
-    shell: undefined,
+    shell: undefined, sessionId,
     vx: 0, drag: undefined, mood: "normal", moodUntil: 0, nextEmote: Date.now() + 15000,
     pending: [], ready: false,
   };
@@ -425,14 +461,33 @@ const createBuddy = ({ name, cwd, color, resume }) => {
 
   buddy.timer = setInterval(() => tick(buddy), 1000 / FPS);
   charWin.webContents.once("did-finish-load", () => sendPose(buddy));
-  openChat(buddy);
+  if (!restoring) openChat(buddy);
+  saveBuddies();
   refreshTray();
+};
+
+// Claude keeps each conversation at ~/.claude/projects/<folder>/<session id>.jsonl
+const sessionSaved = (sessionId) => {
+  const projects = path.join(app.getPath("home"), ".claude", "projects");
+  try {
+    return fs.readdirSync(projects).some((folder) => fs.existsSync(path.join(projects, folder, `${sessionId}.jsonl`)));
+  } catch {
+    return false;
+  }
+};
+
+// restored buddies resume their own session (if Claude saved it); "Continue last session" picks the folder's latest
+const claudeResumeFlag = ({ resume, sessionId }) => {
+  if (SESSION_ID.test(sessionId || "") && sessionSaved(sessionId)) return ` --resume ${sessionId}`;
+  return resume ? " --continue" : "";
 };
 
 const removeBuddy = (buddy) => {
   if (!buddies.delete(buddy.id)) return;
   clearInterval(buddy.timer);
+  // quitting keeps the saved list so every buddy comes back next launch; ending a session forgets it
   if (quitting) return;
+  saveBuddies();
   buddy.charWin.destroy();
   buddy.chatWin.destroy();
   try { buddy.proc.kill(); } catch {}
@@ -613,6 +668,9 @@ app.on("window-all-closed", () => {}); // stay alive in the menu bar
 
 registerAppScheme();
 
+// `npm start` keeps its own buddies and settings, apart from the installed app
+if (!app.isPackaged) app.setPath("userData", `${app.getPath("userData")} Dev`);
+
 app.whenReady().then(async () => {
   serveApp(path.join(dir, "out"));
   app.dock.hide();
@@ -620,6 +678,7 @@ app.whenReady().then(async () => {
   watchSpaces();
   writeSettings();
   tray = new Tray(trayIcon());
+  savedFile = path.join(app.getPath("userData"), "buddies.json");
   refreshTray();
-  openNewWindow();
+  if (!restoreBuddies()) openNewWindow();
 });
