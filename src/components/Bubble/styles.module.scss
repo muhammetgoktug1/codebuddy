@@ -1,0 +1,35 @@
+@use "pixel" as *;
+
+.bubble {
+  position: relative;
+  width: max-content;
+}
+
+.body {
+  @include pixel-text(10px);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px 6px 7px;
+  white-space: nowrap;
+
+  svg {
+    flex: none;
+  }
+}
+
+.iconOnly {
+  padding: 6px;
+}
+
+// pixel staircase tail
+.tail {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 12px;
+  height: 9px;
+  transform: translateX(-50%);
+  background: var(--buddy);
+  clip-path: polygon(0 0, 100% 0, 100% 3px, 75% 3px, 75% 6px, 58% 6px, 58% 9px, 42% 9px, 42% 6px, 25% 6px, 25% 3px, 0 3px);
+}

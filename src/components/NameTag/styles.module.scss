@@ -1,0 +1,16 @@
+@use "pixel" as *;
+
+.shadow {
+  @include hard-shadow(3px);
+}
+
+.tag {
+  @include px(2px);
+  @include pixel-text(9px);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px 2px;
+  background: var(--ink);
+  white-space: nowrap;
+}

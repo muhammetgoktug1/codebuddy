@@ -1,0 +1,34 @@
+:root {
+  --ink: #141418;
+  --panel: #1c1c22;
+  --line: #2c2c35;
+  --text: #f2f2f2;
+  --muted: #8b8b98;
+  --buddy: #d97757;
+  --done: #4cbf7a;
+  --wait: #e8c547;
+  --danger: #e5534b;
+  --pixel-font: "Silkscreen", Menlo, monospace;
+  --mono-font: Menlo, monospace;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--pixel-font);
+  user-select: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+canvas {
+  display: block;
+  image-rendering: pixelated;
+}

@@ -1,0 +1,19 @@
+.dot {
+  flex: none;
+  background: var(--buddy);
+}
+
+.working {
+  animation: blink 0.5s steps(2) infinite;
+}
+
+.waiting {
+  background: var(--wait);
+  animation: blink 0.8s steps(2) infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.2;
+  }
+}

@@ -1,0 +1,23 @@
+@use "pixel" as *;
+
+.shadow {
+  @include hard-shadow;
+  display: flex;
+  flex-direction: column;
+}
+
+.frame {
+  @include px(4px);
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  padding: 3px;
+  background: var(--buddy);
+}
+
+.inner {
+  @include px(3px);
+  flex: 1;
+  min-height: 0;
+  background: var(--panel);
+}

@@ -1,0 +1,19 @@
+// stepped 8-bit corners; $s is the step size
+@mixin px($s: 4px) {
+  clip-path: polygon(
+    0 $s * 2, $s $s * 2, $s $s, $s * 2 $s, $s * 2 0,
+    calc(100% - #{$s * 2}) 0, calc(100% - #{$s * 2}) $s, calc(100% - #{$s}) $s, calc(100% - #{$s}) $s * 2, 100% $s * 2,
+    100% calc(100% - #{$s * 2}), calc(100% - #{$s}) calc(100% - #{$s * 2}), calc(100% - #{$s}) calc(100% - #{$s}), calc(100% - #{$s * 2}) calc(100% - #{$s}), calc(100% - #{$s * 2}) 100%,
+    $s * 2 100%, $s * 2 calc(100% - #{$s}), $s calc(100% - #{$s}), $s calc(100% - #{$s * 2}), 0 calc(100% - #{$s * 2})
+  );
+}
+
+// hard retro drop shadow; a filter survives the clip-path of its children
+@mixin hard-shadow($d: 4px) {
+  filter: drop-shadow($d $d 0 rgba(0, 0, 0, 0.45));
+}
+
+@mixin pixel-text($size, $weight: 400) {
+  font: $weight $size var(--pixel-font);
+  letter-spacing: 0.5px;
+}

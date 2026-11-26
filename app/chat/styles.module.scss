@@ -1,0 +1,79 @@
+@use "pixel" as *;
+
+.stage {
+  position: absolute;
+  inset: 0 8px 18px 0;
+}
+
+.panel {
+  height: 100%;
+}
+
+.inner {
+  display: flex;
+  flex-direction: column;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  height: 38px;
+  padding: 0 8px 0 14px;
+  border-bottom: 3px solid var(--line);
+}
+
+.name {
+  @include pixel-text(13px, 700);
+}
+
+.cwd {
+  flex: 1;
+  overflow: hidden;
+  font: 11px var(--mono-font);
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status {
+  @include px(2px);
+  @include pixel-text(9px);
+  padding: 3px 6px 2px;
+  background: var(--line);
+  color: var(--muted);
+}
+
+.working {
+  background: var(--buddy);
+  color: var(--ink);
+}
+
+.waiting {
+  background: var(--wait);
+  color: var(--ink);
+}
+
+.term {
+  flex: 1;
+  min-height: 0;
+  padding: 8px 4px 4px 12px;
+  user-select: text;
+
+  :global(.xterm-viewport)::-webkit-scrollbar {
+    width: 0;
+  }
+}
+
+// pixel staircase tail pointing down at the buddy
+.tail {
+  position: absolute;
+  top: calc(100% - 1px);
+  left: var(--tail);
+  width: 18px;
+  height: 15px;
+  transform: translateX(-50%);
+  background: var(--buddy);
+  clip-path: polygon(0 0, 100% 0, 100% 3px, 83% 3px, 83% 6px, 67% 6px, 67% 9px, 50% 9px, 50% 15px, 33% 15px, 33% 9px, 33% 6px, 17% 6px, 17% 3px, 0 3px);
+}
