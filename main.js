@@ -137,9 +137,21 @@ const onStatusLine = (buddy, body) => {
   buddy.charWin.webContents.send("context", used);
 };
 
-const onHook = (buddy, event) => {
+// Claude also sends a Notification after sitting idle for a while ("Claude is waiting for your input");
+// that one isn't a question for the user, so it must not flip a finished buddy to "waiting"
+const isIdleReminder = (body) => {
+  try {
+    const { notification_type: type, message } = JSON.parse(body);
+    return type === "idle_prompt" || /waiting for your input/i.test(message || "");
+  } catch {
+    return false;
+  }
+};
+
+const onHook = (buddy, event, body) => {
   if (event === "working") return setState(buddy, "working");
   if (event === "waiting") {
+    if (isIdleReminder(body)) return;
     setState(buddy, "waiting");
     return announce(buddy, "waiting", "Waiting for you");
   }
