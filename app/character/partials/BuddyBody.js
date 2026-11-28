@@ -47,7 +47,7 @@ const BuddyBody = ({ name, color }) => {
     >
       {context.known && <HpBar used={context.used} />}
       <NameTag name={name} state={pose.state} />
-      <Sprite color={color} pose={pose} frame={frame} px={6} />
+      <Sprite color={color} pose={pose} frame={frame} px={5} />
     </div>
   );
 };

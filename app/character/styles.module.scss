@@ -8,7 +8,7 @@
 
 .bubble {
   position: absolute;
-  bottom: 92px;
+  bottom: 88px;
   left: 50%;
   opacity: 0;
   transform: translate(-50%, 8px);
@@ -23,7 +23,7 @@
 
 .menu {
   position: absolute;
-  bottom: 88px;
+  bottom: 80px;
   left: 50%;
   transform: translateX(-50%);
 }
@@ -69,7 +69,17 @@
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  cursor: grab;
+  // resting buddies stay a little faded so they don't shout over your work; hover brings them forward
+  opacity: 0.9;
+  // shortcut: macOS only applies CSS cursors in the key window and buddy windows never take focus (they'd steal
+  // the keyboard), so this pointer rarely shows; a native cursor would need a private API
+  cursor: pointer;
+  transition: opacity 0.15s;
+
+  &:hover,
+  &:active {
+    opacity: 1;
+  }
 
   &:active {
     cursor: grabbing;
