@@ -206,6 +206,7 @@ const ground = () => {
 
 // shortcut: buddies live on the primary display only; span all displays if people ask
 const tick = (buddy) => {
+  if (buddy.charWin.isDestroyed()) return;
   const { left, right, floor, top } = ground();
   const now = Date.now();
   const before = `${buddy.moving}${buddy.airborne}${buddy.mood}`;
@@ -672,6 +673,8 @@ const refreshTray = () => {
 app.on("before-quit", () => {
   quitting = true;
   buddies.forEach((b) => {
+    // the 30fps movement timer would otherwise touch windows Electron is destroying ("Object has been destroyed")
+    clearInterval(b.timer);
     b.proc.kill();
     b.shell?.proc?.kill();
   });
