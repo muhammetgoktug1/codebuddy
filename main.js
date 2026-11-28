@@ -297,12 +297,11 @@ const soloRow = (center, left, right) => {
   return { chatX: Math.round(Math.max(left, Math.min(center - CHAT_W / 2, right - width))), chatW: width };
 };
 
-// chat + terminal: they split the screen in half; the chat takes the buddy's half so its tail can reach it
-const splitRow = (center, left, right) => {
+// chat + terminal: they split the screen in half, Claude always on the left and the terminal on the right
+// (when the buddy sits on the right half, the chat's tail stops at the panel's right edge)
+const splitRow = (left, right) => {
   const half = Math.floor((right - left - WIN_GAP) / 2);
-  const rest = right - left - WIN_GAP - half;
-  if (center > (left + right) / 2) return { shellX: left, shellW: half, chatX: left + half + WIN_GAP, chatW: rest };
-  return { chatX: left, chatW: half, shellX: left + half + WIN_GAP, shellW: rest };
+  return { chatX: left, chatW: half, shellX: left + half + WIN_GAP, shellW: right - left - WIN_GAP - half };
 };
 
 const layoutChat = () => {
@@ -314,7 +313,7 @@ const layoutChat = () => {
   const y = Math.round(Math.max(workArea.y, ground().floor + 52 - CHAT_H));
   const center = buddy.x + CHAR_W / 2;
   const shellOpen = Boolean(buddy.shell?.visible);
-  const row = shellOpen ? splitRow(center, left, right) : soloRow(center, left, right);
+  const row = shellOpen ? splitRow(left, right) : soloRow(center, left, right);
   buddy.chatWin.setBounds({ x: row.chatX, y, width: row.chatW, height: CHAT_H });
   if (shellOpen) buddy.shell.win.setBounds({ x: row.shellX, y, width: row.shellW, height: CHAT_H });
   // the panel is the chat window minus the tab strip on its right (the tab is gone while the terminal is open)
