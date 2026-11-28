@@ -215,7 +215,7 @@ const tick = (buddy) => {
   if (!buddy.drag) fall(buddy, left, right, floor, now);
 
   // stay put under an open chat so the popover keeps pointing at us
-  buddy.moving = buddy.state === "idle" && !buddy.drag && !buddy.menuOpen && !buddy.airborne && !buddy.vx && now > buddy.pauseUntil && !buddy.chatWin.isVisible();
+  buddy.moving = buddy.state === "idle" && !buddy.drag && !buddy.menuOpen && !buddy.hovered && !buddy.airborne && !buddy.vx && now > buddy.pauseUntil && !buddy.chatWin.isVisible();
   if (buddy.moving) walk(buddy, left, right, now);
   if (!buddy.moving && !buddy.drag) maybeEmote(buddy, now);
 
@@ -538,7 +538,13 @@ ipcMain.on("chat-ready", (e) => {
 });
 ipcMain.on("pty-input", (e, data) => byEvent(e)?.proc.write(data));
 ipcMain.on("pty-resize", (e, { cols, rows }) => byEvent(e)?.proc.resize(cols, rows));
-ipcMain.on("mouse-through", (e, through) => byEvent(e)?.charWin.setIgnoreMouseEvents(through, { forward: true }));
+// the buddy window takes the mouse only while the cursor is over the buddy, which is also when it stops walking
+ipcMain.on("mouse-through", (e, through) => {
+  const buddy = byEvent(e);
+  if (!buddy) return;
+  buddy.hovered = !through;
+  buddy.charWin.setIgnoreMouseEvents(through, { forward: true });
+});
 ipcMain.on("toggle-chat", (e) => {
   const buddy = byEvent(e);
   if (!buddy) return;
