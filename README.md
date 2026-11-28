@@ -42,12 +42,12 @@ busy, who's waiting for you and who's finished, without leaving what you're doin
 
 - **One buddy per session.** Each buddy runs a real `claude` in the folder you pick. Open as many as you like, each in its own color.
 - **Chat right above the buddy.** Click a buddy and a pixel-framed chat panel pops up over its head, a full Claude Code terminal inside.
-- **A terminal next to the chat.** The terminal tab on the panel's corner opens the buddy's own shell in its folder. Chat and terminal split the screen in half, with the chat on the buddy's side, and the terminal hides and comes back with the chat.
-- **Minimize it, it keeps working.** The minimize button only hides the panel; the session carries on in the background.
+- **A terminal next to the chat.** The terminal tab on the panel's corner opens the buddy's own shell in its folder. Chat and terminal split the screen in half, Claude on the left and the terminal on the right, and the terminal hides and comes back with the chat.
+- **Minimize it, it keeps working.** The minimize button only hides the panel, and clicking another app tucks it away on its own; the session carries on in the background.
 - **Types while Claude works.** Claude Code hooks tell each buddy when it's working, waiting or done.
 - **Context as an HP bar.** A pixel bar over each buddy drains in its color as the conversation fills Claude's context window, turning yellow and then red when it runs low. Your own status line keeps working in the buddy's terminal.
 - **Tells you when it's done.** A pixel speech bubble (`All done!`, `Waiting for you`) plus a macOS notification if you're looking elsewhere. Click the notification to jump into that buddy's chat.
-- **Drag and throw.** Grab a buddy, toss it across the screen, watch it bounce off the edges and land. Picking one up tucks the open chat away.
+- **Drag and throw.** Grab a buddy, toss it across the screen, watch it bounce off the edges and land. Picking one up tucks the open chat away, and a buddy stops walking while your cursor is on it.
 - **Everywhere you are.** Visible on every Space and over full-screen apps; the floor drops to the screen edge when the Dock is hidden.
 - **Comes back after a restart.** Quit CodeBuddy and open it again: every buddy returns and picks up its own conversation. Ending a buddy's session is what removes it.
 - **Continue last session.** Tick one box and the buddy picks up the folder's latest conversation with `claude --continue`.
