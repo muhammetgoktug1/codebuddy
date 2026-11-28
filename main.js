@@ -238,7 +238,8 @@ const followCursor = (buddy, top, floor) => {
   if (buddy.drag.moved || Math.hypot(p.x - buddy.drag.startX, p.y - buddy.drag.startY) <= 4) return;
   buddy.drag.moved = true;
   // a real drag clears the stage: every open chat closes (sessions keep running)
-  buddies.get(openId)?.chatWin.hide();
+  const open = buddies.get(openId);
+  if (open) hideChat(open);
 };
 
 const fall = (buddy, left, right, floor, now) => {
@@ -325,7 +326,7 @@ const layoutChat = () => {
 const openChat = (buddy) => {
   const previous = buddies.get(openId);
   openId = buddy.id;
-  if (previous && previous !== buddy) previous.chatWin.hide();
+  if (previous && previous !== buddy) hideChat(previous);
   layoutChat();
   if (buddy.shell?.visible) buddy.shell.win.showInactive();
   buddy.chatWin.show();
@@ -365,6 +366,7 @@ const createShell = (buddy) => {
   win.setAlwaysOnTop(true, "floating");
   win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   win.loadURL(appUrl("shell", { name: buddy.name, cwd: buddy.cwd.replace(app.getPath("home"), "~"), color: buddy.color }));
+  win.on("blur", () => scheduleAutoHide(buddy));
   buddy.shell = { win, proc: undefined, visible: true };
   layoutChat();
   win.show();
@@ -381,8 +383,19 @@ const closeShell = (buddy) => {
 
 const toggleChat = (buddy) => {
   if (!buddy.chatWin.isVisible()) return openChat(buddy);
-  buddy.chatWin.hide();
+  hideChat(buddy);
 };
+
+const hideChat = (buddy) => buddy.chatWin.hide();
+
+// clicking another app tucks the chat (and its terminal) away; moving between them doesn't
+const scheduleAutoHide = (buddy) =>
+  setTimeout(() => {
+    if (quitting || !buddy.chatWin.isVisible()) return;
+    const focused = BrowserWindow.getFocusedWindow();
+    if (focused && (focused === buddy.chatWin || focused === buddy.shell?.win)) return;
+    hideChat(buddy);
+  }, 150);
 
 // strip the parent Claude session's markers when the app itself is launched from inside Claude Code
 const INHERITED = ["CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_SESSION_ATTENDED", "CLAUDE_CODE_CHILD_NOTES_DIR", "CLAUDE_CODE_MESSAGING_SOCKET", "CLAUDE_CODE_MESSAGING_TOKEN", "CLAUDE_CODE_EXECPATH", "CLAUDE_PID"];
@@ -449,9 +462,10 @@ const createBuddy = ({ name, cwd, color, resume, sessionId, restoring }) => {
   chatWin.on("close", (e) => {
     if (quitting) return;
     e.preventDefault();
-    chatWin.hide();
+    hideChat(buddy);
   });
   chatWin.on("hide", () => forgetChat(buddy));
+  chatWin.on("blur", () => scheduleAutoHide(buddy));
 
   const buddy = {
     id, name, cwd, color, proc, charWin, chatWin,
@@ -531,7 +545,11 @@ ipcMain.on("toggle-chat", (e) => {
   if (!buddy) return;
   toggleChat(buddy);
 });
-ipcMain.on("close-chat", (e) => byEvent(e)?.chatWin.hide());
+ipcMain.on("close-chat", (e) => {
+  const buddy = byEvent(e);
+  if (!buddy) return;
+  hideChat(buddy);
+});
 
 ipcMain.on("toggle-shell", (e) => {
   const buddy = byEvent(e);
