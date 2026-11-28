@@ -62,8 +62,8 @@ const drawEyes = (cell, rect, { top, typing, facing, mood, frame }) => {
     });
     return;
   }
-  // eyes look where we're going; blink now and then
-  const look = typing || facing === "front" ? 0 : facing === "right" ? 1 : -1;
+  // eyes look where we're going (or dart left and right after a click); blink now and then
+  const look = mood === "looking" ? (frame % 2 ? 1 : -1) : typing || facing === "front" ? 0 : facing === "right" ? 1 : -1;
   const blink = frame % 40 === 0;
   const eyeY = top + 1 + (blink ? 1 : 0);
   rect(3 + look + (look < 0 ? 1 : 0), eyeY, 1, blink ? 1 : 2, "#000");

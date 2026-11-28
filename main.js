@@ -221,7 +221,7 @@ const tick = (buddy) => {
 
   buddy.x = Math.max(left, Math.min(buddy.x, right));
   buddy.charWin.setPosition(Math.round(buddy.x), Math.round(buddy.y));
-  if (buddy.mood === "dizzy" && now > buddy.moodUntil) buddy.mood = "normal";
+  if (buddy.mood !== "normal" && now > buddy.moodUntil) buddy.mood = "normal";
   if (before !== `${buddy.moving}${buddy.airborne}${buddy.mood}`) sendPose(buddy);
   if ((buddy.airborne || buddy.vx) && buddy.id === openId) layoutChat();
 };
@@ -612,8 +612,11 @@ const endDrag = (buddy) => {
     if (Math.hypot(buddy.vx, buddy.vy) > 15) say(buddy, "note", "Wheee!", 1500);
     return;
   }
+  // a click: no hop, just a quick glance left and right
   buddy.vx = 0;
-  buddy.vy = -12;
+  buddy.mood = "looking";
+  buddy.moodUntil = Date.now() + 700;
+  sendPose(buddy);
   toggleChat(buddy);
 };
 ipcMain.on("menu", (e, open) => {
