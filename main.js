@@ -12,7 +12,7 @@ const dir = path.dirname(fileURLToPath(import.meta.url));
 const preload = path.join(dir, "preload.cjs");
 
 const CHAR_W = 160;
-const CHAR_H = 130;
+const CHAR_H = 170;
 const CHAT_W = 760;
 const TAB_W = 40; // the "+" tab hangs off the chat panel's right edge, inside the chat window
 const SHELL_MIN_W = 380; // initial size only; the terminal is laid out to half the screen
@@ -310,7 +310,7 @@ const layoutChat = () => {
   const { workArea } = screen.getPrimaryDisplay();
   const left = workArea.x + 8;
   const right = workArea.x + workArea.width - 8;
-  const y = Math.round(Math.max(workArea.y, ground().floor + 52 - CHAT_H));
+  const y = Math.round(Math.max(workArea.y, ground().floor + 92 - CHAT_H));
   const center = buddy.x + CHAR_W / 2;
   const shellOpen = Boolean(buddy.shell?.visible);
   const row = shellOpen ? splitRow(left, right) : soloRow(center, left, right);
