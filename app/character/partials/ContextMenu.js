@@ -34,7 +34,7 @@ const MenuItems = () => {
         Open chat
       </button>
       <button type="button" className={cx(Styles.item, Styles.danger, confirm && Styles.confirm)} onClick={endSession}>
-        {confirm ? "Really end?" : "End session"}
+        {confirm ? "Really bye?" : "Bye buddy"}
       </button>
     </>
   );
