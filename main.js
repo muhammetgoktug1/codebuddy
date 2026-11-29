@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Tray, Menu, Notification, ipcMain, dialog, screen, nativeImage } from "electron";
+import { app, BrowserWindow, Tray, Menu, Notification, ipcMain, dialog, screen, nativeImage, shell } from "electron";
 import http from "node:http";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -706,6 +706,14 @@ app.on("before-quit", () => {
   });
 });
 app.on("window-all-closed", () => {}); // stay alive in the menu bar
+
+// links clicked in a terminal go to the user's own browser, not a bare Electron window
+app.on("web-contents-created", (_, contents) => {
+  contents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:/i.test(url)) shell.openExternal(url);
+    return { action: "deny" };
+  });
+});
 
 registerAppScheme();
 
