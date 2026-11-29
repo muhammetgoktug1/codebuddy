@@ -22,7 +22,6 @@ const setup = async (el, { color, channel, onReady, claude }) => {
     fontFamily: "Menlo, monospace",
     fontSize: 13,
     cursorBlink: true,
-    macOptionIsMeta: true,
     theme: { background: "#1c1c22", cursor: color, cursorAccent: "#1c1c22", selectionBackground: `${color}55` },
   });
   const fit = new FitAddon();
