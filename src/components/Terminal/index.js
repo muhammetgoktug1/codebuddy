@@ -15,6 +15,16 @@ const shiftEnter = (channel) => (e) => {
   return false;
 };
 
+// Option+key on macOS: send the character the layout produces (⌥Q → "@" on Turkish), xterm's own path drops it
+const optionChar = (channel) => (e) => {
+  if (!e.altKey || e.metaKey || e.ctrlKey || e.key.length !== 1) return true;
+  if (e.type === "keydown") {
+    e.preventDefault();
+    send(`${channel}-input`, e.key);
+  }
+  return false;
+};
+
 // one xterm wired to a pty in the main process over `${channel}-input|data|resize`
 const setup = async (el, { color, channel, onReady, claude }) => {
   const [{ Terminal }, { FitAddon }] = await Promise.all([import("@xterm/xterm"), import("@xterm/addon-fit")]);
@@ -23,11 +33,15 @@ const setup = async (el, { color, channel, onReady, claude }) => {
     fontSize: 13,
     cursorBlink: true,
     theme: { background: "#1c1c22", cursor: color, cursorAccent: "#1c1c22", selectionBackground: `${color}55` },
+    // skip xterm's confirm + blank-window dance; main turns window.open(url) into the default browser
+    linkHandler: { activate: (_, uri) => window.open(uri) },
   });
   const fit = new FitAddon();
   term.loadAddon(fit);
   term.open(el);
-  if (claude) term.attachCustomKeyEventHandler(shiftEnter(channel));
+  const option = optionChar(channel);
+  const shift = shiftEnter(channel);
+  term.attachCustomKeyEventHandler((e) => option(e) && (!claude || shift(e)));
 
   const resize = () => {
     fit.fit();
