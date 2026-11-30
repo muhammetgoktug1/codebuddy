@@ -1,0 +1,33 @@
+@use "pixel" as *;
+
+.swatches {
+  display: flex;
+  gap: 8px;
+}
+
+.swatch {
+  @include px(2px);
+  position: relative;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+
+// outline gets clipped by the pixel corners, so the ring is drawn inside
+.selected {
+  box-shadow: inset 0 0 0 3px var(--panel), inset 0 0 0 5px var(--text);
+}
+
+.rainbow {
+  background: conic-gradient(#e5534b, #e8c547, #4cbf7a, #3fc1c9, #5b8def, #a174e8, #e86fa8, #e5534b);
+}
+
+.colorInput {
+  position: absolute;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+}

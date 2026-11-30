@@ -8,21 +8,25 @@ import ContextMenu from "./partials/ContextMenu";
 import BuddyBody from "./partials/BuddyBody";
 
 // Hooks
-import useQuery from "@/hooks/useQuery";
+import useBuddy from "@/hooks/useBuddy";
 import useCharacterSync from "@/hooks/useCharacterSync";
+
+// Utils
+import { accent } from "@/utils/palette";
 
 // Styles
 import Styles from "./styles.module.scss";
 
 const CharacterView = () => {
-  const { name, color } = useQuery();
+  const { name, color, size } = useBuddy();
+  const px = Number(size) || 5;
   useCharacterSync();
 
   return (
-    <main className={Styles.stage} style={{ "--buddy": color }}>
+    <main className={Styles.stage} style={{ "--buddy": accent(color), "--grow": `${(px - 5) * 9}px` }}>
       <SpeechBubble />
       <ContextMenu />
-      <BuddyBody name={name} color={color} />
+      <BuddyBody name={name} color={color} px={px} />
     </main>
   );
 };

@@ -12,7 +12,13 @@ const dir = path.dirname(fileURLToPath(import.meta.url));
 const preload = path.join(dir, "preload.cjs");
 
 const CHAR_W = 160;
-const CHAR_H = 170;
+const CHAR_H = 200;
+// buddy size = sprite pixel scale; the window grows with the 16x9 sprite so the menu above it keeps its room
+const SIZE_MIN = 3;
+const SIZE_MAX = 8;
+const SIZE_BASE = 5;
+const clampSize = (size) => Math.max(SIZE_MIN, Math.min(SIZE_MAX, Math.round(Number(size) || SIZE_BASE)));
+const charBox = (size) => ({ w: Math.max(CHAR_W, 16 * size + 80), h: CHAR_H + (size - SIZE_BASE) * 9 });
 const CHAT_W = 760;
 const TAB_W = 40; // the "+" tab hangs off the chat panel's right edge, inside the chat window
 const SHELL_MIN_W = 380; // initial size only; the terminal is laid out to half the screen
@@ -24,6 +30,7 @@ const GRAVITY = 0.9;
 const buddies = new Map();
 let tray;
 let newWin;
+let settingsWin;
 let hookPort;
 let settingsFile;
 let quitting = false;
@@ -34,8 +41,15 @@ const SESSION_ID = /^[0-9a-f-]{8,64}$/i;
 
 // buddies survive a restart: name, folder, color and Claude session, so each one resumes its conversation
 const saveBuddies = () => {
-  const list = [...buddies.values()].map(({ name, cwd, color, sessionId }) => ({ name, cwd, color, sessionId }));
+  const list = [...buddies.values()].map(({ name, cwd, color, size, sessionId, admin }) => ({ name, cwd, color, size, sessionId, admin }));
   fs.writeFileSync(savedFile, JSON.stringify(list, null, 2));
+};
+
+// the admin buddy: always there, lives in ~, picks up its last conversation, can't be sent away
+const ADMIN = { name: "Buddy", color: "rainbow", resume: true, admin: true };
+const ensureAdmin = () => {
+  if ([...buddies.values()].some((b) => b.admin)) return;
+  createBuddy({ ...ADMIN, cwd: app.getPath("home"), restoring: true });
 };
 
 const restoreBuddies = () => {
@@ -43,10 +57,9 @@ const restoreBuddies = () => {
   try {
     list = JSON.parse(fs.readFileSync(savedFile, "utf8"));
   } catch {
-    return false;
+    return;
   }
   list.filter((b) => b?.name && b.cwd && fs.existsSync(b.cwd)).forEach((b) => createBuddy({ ...b, restoring: true }));
-  return buddies.size > 0;
 };
 
 // Claude Code hooks (and the status line wrapper) POST /<buddyId>/<event> to this server
@@ -198,16 +211,18 @@ const watchSpaces = () => {
   app.on("will-quit", () => watcher.kill());
 };
 
-const ground = () => {
-  const display = screen.getPrimaryDisplay();
+// a buddy lives on whichever display holds its center; drag it across to move it to another monitor
+const displayOf = (buddy) => screen.getDisplayNearestPoint({ x: Math.round(buddy.x + buddy.w / 2), y: Math.round(buddy.y + buddy.h / 2) });
+
+const ground = (buddy, box = buddy) => {
+  const display = buddy ? displayOf(buddy) : screen.getPrimaryDisplay();
   const workArea = fullscreen ? display.bounds : display.workArea;
-  return { left: workArea.x, right: workArea.x + workArea.width - CHAR_W, floor: workArea.y + workArea.height - CHAR_H, top: workArea.y };
+  return { left: workArea.x, right: workArea.x + workArea.width - box.w, floor: workArea.y + workArea.height - box.h, top: workArea.y };
 };
 
-// shortcut: buddies live on the primary display only; span all displays if people ask
 const tick = (buddy) => {
   if (buddy.charWin.isDestroyed()) return;
-  const { left, right, floor, top } = ground();
+  const { left, right, floor, top } = ground(buddy);
   const now = Date.now();
   const before = `${buddy.moving}${buddy.airborne}${buddy.mood}`;
 
@@ -219,7 +234,8 @@ const tick = (buddy) => {
   if (buddy.moving) walk(buddy, left, right, now);
   if (!buddy.moving && !buddy.drag) maybeEmote(buddy, now);
 
-  buddy.x = Math.max(left, Math.min(buddy.x, right));
+  // no clamp while dragging, or the buddy could never cross onto the next monitor
+  if (!buddy.drag) buddy.x = Math.max(left, Math.min(buddy.x, right));
   buddy.charWin.setPosition(Math.round(buddy.x), Math.round(buddy.y));
   if (buddy.mood !== "normal" && now > buddy.moodUntil) buddy.mood = "normal";
   if (before !== `${buddy.moving}${buddy.airborne}${buddy.mood}`) sendPose(buddy);
@@ -307,11 +323,11 @@ const splitRow = (left, right) => {
 const layoutChat = () => {
   const buddy = buddies.get(openId);
   if (!buddy) return;
-  const { workArea } = screen.getPrimaryDisplay();
+  const { workArea } = displayOf(buddy);
   const left = workArea.x + 8;
   const right = workArea.x + workArea.width - 8;
-  const y = Math.round(Math.max(workArea.y, ground().floor + 92 - CHAT_H));
-  const center = buddy.x + CHAR_W / 2;
+  const y = Math.round(Math.max(workArea.y, ground(buddy).floor + 122 - CHAT_H));
+  const center = buddy.x + buddy.w / 2;
   const shellOpen = Boolean(buddy.shell?.visible);
   const row = shellOpen ? splitRow(left, right) : soloRow(center, left, right);
   buddy.chatWin.setBounds({ x: row.chatX, y, width: row.chatW, height: CHAT_H });
@@ -404,13 +420,15 @@ const childEnv = (id) => {
   return env;
 };
 
-const createBuddy = ({ name, cwd, color, resume, sessionId, restoring }) => {
+const createBuddy = ({ name, cwd, color, size: rawSize, resume, sessionId, restoring, admin = false }) => {
   const id = Math.random().toString(36).slice(2, 10);
-  const { left, right, floor } = ground();
+  const size = clampSize(rawSize);
+  const { w, h } = charBox(size);
+  const { left, right, floor } = ground(undefined, { w, h });
 
   let proc;
   try {
-    proc = pty.spawn(process.env.SHELL, ["-l", "-i", "-c", `exec claude --settings '${settingsFile}'${claudeResumeFlag({ resume, sessionId })}`], {
+    proc = pty.spawn(process.env.SHELL, ["-l", "-i", "-c", `exec claude --settings '${settingsFile}'${claudeResumeFlag({ resume: resume || admin, sessionId, cwd })}`], {
       name: "xterm-256color",
       cols: 100,
       rows: 30,
@@ -423,8 +441,8 @@ const createBuddy = ({ name, cwd, color, resume, sessionId, restoring }) => {
   }
 
   const charWin = new BrowserWindow({
-    width: CHAR_W,
-    height: CHAR_H,
+    width: w,
+    height: h,
     transparent: true,
     frame: false,
     hasShadow: false,
@@ -437,7 +455,7 @@ const createBuddy = ({ name, cwd, color, resume, sessionId, restoring }) => {
   charWin.setAlwaysOnTop(true, "floating");
   charWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   charWin.setIgnoreMouseEvents(true, { forward: true });
-  charWin.loadURL(appUrl("character", { id, name, color }));
+  charWin.loadURL(appUrl("character", { id, name, color, size, ...(admin && { admin: 1 }) }));
 
   // panel = NSPanel: opens over a full-screen app in the current Space instead of jumping to the desktop
   const chatWin = new BrowserWindow({
@@ -467,7 +485,7 @@ const createBuddy = ({ name, cwd, color, resume, sessionId, restoring }) => {
   chatWin.on("blur", () => scheduleAutoHide(buddy));
 
   const buddy = {
-    id, name, cwd, color, proc, charWin, chatWin,
+    id, name, cwd, color, size, w, h, admin, born: Date.now(), proc, charWin, chatWin,
     state: "idle", dir: "right", moving: false, airborne: true,
     x: left + Math.random() * (right - left), y: floor - 200, vy: 0,
     target: 0, pauseUntil: Date.now() + 1500,
@@ -502,10 +520,22 @@ const sessionSaved = (sessionId) => {
   }
 };
 
-// restored buddies resume their own session (if Claude saved it); "Continue last session" picks the folder's latest
-const claudeResumeFlag = ({ resume, sessionId }) => {
+// claude names a folder's project dir after its path with every non-alphanumeric turned into "-"
+// shortcut: very long paths get a hashed dir name we don't match; those just start fresh instead of continuing
+const folderHasConversation = (cwd) => {
+  const dir = path.join(app.getPath("home"), ".claude", "projects", cwd.replace(/[^a-zA-Z0-9]/g, "-"));
+  try {
+    return fs.readdirSync(dir).some((f) => f.endsWith(".jsonl"));
+  } catch {
+    return false;
+  }
+};
+
+// restored buddies resume their own session (if Claude saved it); "Continue last session" picks the folder's latest,
+// but only when there is one: `claude --continue` in a folder without history exits right away
+const claudeResumeFlag = ({ resume, sessionId, cwd }) => {
   if (SESSION_ID.test(sessionId || "") && sessionSaved(sessionId)) return ` --resume ${sessionId}`;
-  return resume ? " --continue" : "";
+  return resume && folderHasConversation(cwd) ? " --continue" : "";
 };
 
 const removeBuddy = (buddy) => {
@@ -520,6 +550,8 @@ const removeBuddy = (buddy) => {
   closeShell(buddy);
   forgetChat(buddy);
   refreshTray();
+  // the admin comes back if its session ends, unless it dies right at start (claude missing) and would loop
+  if (buddy.admin && Date.now() - buddy.born > 5000) ensureAdmin();
 };
 
 const byEvent = (e) => [...buddies.values()].find((b) => b.charWin.webContents === e.sender || b.chatWin.webContents === e.sender);
@@ -624,14 +656,42 @@ ipcMain.on("menu", (e, open) => {
   if (!buddy) return;
   buddy.menuOpen = open;
 });
-ipcMain.on("open-chat", (e) => {
+ipcMain.on("open-settings", (e) => {
   const buddy = byEvent(e);
   if (!buddy) return;
-  openChat(buddy);
+  openSettings(buddy);
 });
+ipcMain.on("close-settings", () => settingsWin?.close());
+ipcMain.on("update-buddy", (e, data) => {
+  settingsWin?.close();
+  const buddy = buddies.get(data?.id);
+  if (!buddy) return;
+  // the admin keeps its name and rainbow; only its size changes
+  const name = buddy.admin ? buddy.name : String(data.name || "").trim().slice(0, 20);
+  const color = buddy.admin ? buddy.color : data.color;
+  if (!name || !/^(#[0-9a-f]{6}|rainbow)$/i.test(color)) return;
+  buddy.name = name;
+  buddy.color = color;
+  resizeBuddy(buddy, clampSize(data.size));
+  buddy.chatWin.setTitle(name);
+  if (buddy.id === openId) layoutChat();
+  const look = { name, color: buddy.color, size: buddy.size };
+  [buddy.charWin, buddy.chatWin, buddy.shell?.win].filter((w) => w && !w.isDestroyed()).forEach((w) => w.webContents.send("buddy", look));
+  saveBuddies();
+  refreshTray();
+});
+
+// grow or shrink around the buddy's feet, so it stays where it stands
+const resizeBuddy = (buddy, size) => {
+  const { w, h } = charBox(size);
+  buddy.x += (buddy.w - w) / 2;
+  buddy.y += buddy.h - h;
+  Object.assign(buddy, { size, w, h });
+  buddy.charWin.setBounds({ x: Math.round(buddy.x), y: Math.round(buddy.y), width: w, height: h });
+};
 ipcMain.on("end-session", (e) => {
   const buddy = byEvent(e);
-  if (!buddy) return;
+  if (!buddy || buddy.admin) return;
   removeBuddy(buddy);
 });
 
@@ -662,6 +722,32 @@ const openNewWindow = () => {
   newWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   newWin.loadURL(appUrl("new"));
   newWin.on("closed", () => (newWin = undefined));
+};
+
+// one settings window at a time, for the buddy that was right-clicked
+const openSettings = (buddy) => {
+  settingsWin?.close();
+  const win = new BrowserWindow({
+    type: "panel",
+    width: 380,
+    height: 470,
+    title: `${buddy.name} Settings`,
+    frame: false,
+    transparent: true,
+    hasShadow: false,
+    resizable: false,
+    alwaysOnTop: true,
+    webPreferences: { preload },
+  });
+  settingsWin = win;
+  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  win.loadURL(appUrl("settings", {
+    id: buddy.id, name: buddy.name, color: buddy.color, size: buddy.size, min: SIZE_MIN, max: SIZE_MAX,
+    ...(buddy.admin && { admin: 1, version: app.getVersion() }),
+  }));
+  win.on("closed", () => {
+    if (settingsWin === win) settingsWin = undefined;
+  });
 };
 
 // menu bar icon drawn from the same pixel grid as the buddy (black = template mask)
@@ -729,5 +815,6 @@ app.whenReady().then(async () => {
   tray = new Tray(trayIcon());
   savedFile = path.join(app.getPath("userData"), "buddies.json");
   refreshTray();
-  if (!restoreBuddies()) openNewWindow();
+  restoreBuddies();
+  ensureAdmin();
 });

@@ -1,5 +1,7 @@
+// Components
+import ColorPicker from "@/components/ColorPicker";
+
 // Partials
-import ColorPicker from "./ColorPicker";
 import ContinueToggle from "./ContinueToggle";
 
 // Store
@@ -17,6 +19,8 @@ const BuddyForm = () => {
   const cwd = useNewBuddyStore((state) => state.cwd);
   const setName = useNewBuddyStore((state) => state.setName);
   const setCwd = useNewBuddyStore((state) => state.setCwd);
+  const color = useNewBuddyStore((state) => state.color);
+  const setColor = useNewBuddyStore((state) => state.setColor);
   const ready = name.trim() && cwd;
 
   const pickFolder = async () => {
@@ -28,7 +32,7 @@ const BuddyForm = () => {
   const submit = (e) => {
     e.preventDefault();
     if (!ready) return;
-    const { color, resume } = useNewBuddyStore.getState();
+    const { resume } = useNewBuddyStore.getState();
     send("create-buddy", { name: name.trim(), cwd, color, resume });
   };
 
@@ -54,7 +58,7 @@ const BuddyForm = () => {
       </div>
 
       <label className={Styles.label}>Color</label>
-      <ColorPicker />
+      <ColorPicker color={color} onChange={setColor} />
 
       <ContinueToggle />
 

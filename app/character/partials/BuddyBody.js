@@ -13,7 +13,7 @@ import useCharacterStore from "@/store/useCharacterStore";
 import Styles from "../styles.module.scss";
 
 // the grabbable part: name tag + sprite. Press, drag, release = throw; release in place = click (main decides)
-const BuddyBody = ({ name, color }) => {
+const BuddyBody = ({ name, color, px }) => {
   const frame = useFrame();
   const pose = useCharacterStore((state) => state.pose);
   const context = useCharacterStore((state) => state.context);
@@ -47,7 +47,7 @@ const BuddyBody = ({ name, color }) => {
     >
       {context.known && <HpBar used={context.used} />}
       <NameTag name={name} state={pose.state} />
-      <Sprite color={color} pose={pose} frame={frame} px={5} />
+      <Sprite color={color} pose={pose} frame={frame} px={px} />
     </div>
   );
 };

@@ -6,6 +6,7 @@ export const ICONS = {
   waiting: { fill: "var(--wait)", rows: [".###...", "#...#..", "...#...", "..#....", "..#....", ".......", "..#...."] },
   note: { fill: "var(--buddy)", rows: ["..####.", "..#..#.", "..#..#.", "..#..#.", ".##.##.", "###.##.", ".#....."] },
   heart: { fill: "#e86fa8", rows: [".##.##.", "#######", "#######", ".#####.", "..###..", "...#...", "......."] },
+  github: { fill: "var(--text)", rows: [".#...#.", ".#####.", "#######", "##.#.##", "#######", ".#####.", "..#.#.."] },
   dizzy: { fill: "var(--wait)", rows: ["#.#.#.#", ".......", "#.....#", "...#...", "#.....#", ".......", "#.#.#.#"] },
 };
 
@@ -16,7 +17,8 @@ export const SPRITE_ROWS = 9;
 // pose: { state, facing, moving, airborne, mood }; frame drives walking, typing and blinking.
 export const drawBuddy = (ctx, { color, pose, frame, px }) => {
   const cell = (x, y, fill) => {
-    ctx.fillStyle = fill;
+    // rainbow: hue runs across the columns and drifts with the frame
+    ctx.fillStyle = fill === "rainbow" ? `hsl(${(x * 22 + frame * 9) % 360} 80% 64%)` : fill;
     ctx.fillRect((x + 1) * px, y * px, px, px);
   };
   const rect = (x, y, w, h, fill) => {

@@ -8,7 +8,8 @@
 
 .bubble {
   position: absolute;
-  bottom: 88px;
+  // --grow: how much taller (or shorter) the sprite is than the default size
+  bottom: calc(88px + var(--grow));
   left: 50%;
   opacity: 0;
   transform: translate(-50%, 8px);
@@ -23,7 +24,7 @@
 
 .menu {
   position: absolute;
-  bottom: 80px;
+  bottom: calc(80px + var(--grow));
   left: 50%;
   transform: translateX(-50%);
 }

@@ -9,9 +9,11 @@ import IconButton from "@/components/IconButton";
 
 // Hooks
 import useQuery from "@/hooks/useQuery";
+import useBuddy from "@/hooks/useBuddy";
 
 // Utils
 import { send } from "@/utils/bridge";
+import { accent } from "@/utils/palette";
 
 // Styles
 import Styles from "./styles.module.scss";
@@ -27,7 +29,9 @@ const swallowDrop = (e) => e.preventDefault();
 
 // one of a buddy's extra terminals, lined up right of its chat panel
 const ShellView = () => {
-  const { name, cwd, color } = useQuery();
+  // the terminal keeps its first color: a new one would rebuild xterm and lose the scrollback
+  const { color: termColor } = useQuery();
+  const { name, cwd, color } = useBuddy();
 
   useEffect(() => {
     document.addEventListener("dragover", swallowDrop);
@@ -39,7 +43,7 @@ const ShellView = () => {
   }, []);
 
   return (
-    <main className={Styles.stage} style={{ "--buddy": color }}>
+    <main className={Styles.stage} style={{ "--buddy": accent(color) }}>
       <PixelFrame className={Styles.panel} innerClassName={Styles.inner}>
         <header className={Styles.header}>
           <svg className={Styles.prompt} viewBox="0 0 5 5" width="10" height="10" shapeRendering="crispEdges">
@@ -49,7 +53,7 @@ const ShellView = () => {
           <span className={Styles.cwd}>{cwd}</span>
           <IconButton icon="close" label="Close terminal" onClick={closeShell} />
         </header>
-        <Terminal color={color} channel="shell" onReady={openShell} />
+        <Terminal color={accent(termColor)} channel="shell" onReady={openShell} />
       </PixelFrame>
     </main>
   );

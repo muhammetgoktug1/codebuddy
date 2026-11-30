@@ -3,6 +3,9 @@ import { useState } from "react";
 // Components
 import PixelFrame from "@/components/PixelFrame";
 
+// Hooks
+import useQuery from "@/hooks/useQuery";
+
 // Store
 import useCharacterStore from "@/store/useCharacterStore";
 
@@ -17,10 +20,12 @@ import Styles from "../styles.module.scss";
 const MenuItems = () => {
   const [confirm, setConfirm] = useState(false);
   const closeMenu = useCharacterStore((state) => state.closeMenu);
+  // the admin buddy can't be sent away
+  const { admin } = useQuery();
 
-  const openChat = () => {
+  const openSettings = () => {
     closeMenu();
-    send("open-chat");
+    send("open-settings");
   };
 
   const endSession = () => {
@@ -30,12 +35,14 @@ const MenuItems = () => {
 
   return (
     <>
-      <button type="button" className={Styles.item} onClick={openChat}>
-        Open chat
+      <button type="button" className={Styles.item} onClick={openSettings}>
+        Settings
       </button>
+      {!admin && (
       <button type="button" className={cx(Styles.item, Styles.danger, confirm && Styles.confirm)} onClick={endSession}>
         {confirm ? "Really bye?" : "Bye buddy"}
       </button>
+      )}
     </>
   );
 };

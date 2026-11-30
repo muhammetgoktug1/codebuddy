@@ -101,7 +101,7 @@ Click the menu bar icon and choose **New buddy…** (or <kbd>Cmd</kbd> <kbd>N</k
 | **Terminal tab** on the panel's edge | Open the buddy's terminal next to the chat. |
 | **Minimize** in the panel | Hide the chat and its terminal. Everything keeps running. |
 | **Close** on the terminal | End the terminal session (same as typing `exit`). |
-| **Right-click** a buddy | **Open chat** or **Bye buddy** to end its session (asks twice). |
+| **Right-click** a buddy | **Settings** (name, color, size) or **Bye buddy** to end its session (asks twice). |
 | **Drag** a buddy | Move it. Let go while moving to throw it. |
 
 ### Examples

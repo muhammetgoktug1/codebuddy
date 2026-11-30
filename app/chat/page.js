@@ -12,6 +12,7 @@ import TerminalTab from "./partials/TerminalTab";
 
 // Hooks
 import useQuery from "@/hooks/useQuery";
+import useBuddy from "@/hooks/useBuddy";
 import useChatSync from "@/hooks/useChatSync";
 
 // Store
@@ -19,6 +20,7 @@ import useChatStore from "@/store/useChatStore";
 
 // Utils
 import { send } from "@/utils/bridge";
+import { accent } from "@/utils/palette";
 import { cx } from "@/utils/shortcuts";
 
 // Styles
@@ -32,7 +34,9 @@ const swallowDrop = (e) => e.preventDefault();
 
 // the chat panel pops up above its buddy; the tail points down at the buddy's head
 const ChatView = () => {
-  const { name, cwd, color } = useQuery();
+  // the terminal keeps its first color: a new one would rebuild xterm and lose the scrollback
+  const { color: termColor } = useQuery();
+  const { name, cwd, color } = useBuddy();
   const anchor = useChatStore((state) => state.anchor);
   const shellOpen = useChatStore((state) => state.shellOpen);
   useChatSync();
@@ -47,10 +51,10 @@ const ChatView = () => {
   }, []);
 
   return (
-    <main className={cx(Styles.stage, !shellOpen && Styles.withTab)} style={{ "--buddy": color, "--tail": `${anchor}px` }}>
+    <main className={cx(Styles.stage, !shellOpen && Styles.withTab)} style={{ "--buddy": accent(color), "--tail": `${anchor}px` }}>
       <PixelFrame className={Styles.panel} innerClassName={Styles.inner}>
         <ChatHeader name={name} cwd={cwd} />
-        <Terminal color={color} channel="pty" onReady={chatReady} claude />
+        <Terminal color={accent(termColor)} channel="pty" onReady={chatReady} claude />
       </PixelFrame>
       <span className={Styles.tail} />
       <TerminalTab />

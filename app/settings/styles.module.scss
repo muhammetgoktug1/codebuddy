@@ -1,0 +1,62 @@
+@use "pixel" as *;
+
+// room for the biggest buddy, so the form below doesn't jump while sliding
+.preview {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 84px;
+  margin-top: 12px;
+  padding-bottom: 6px;
+  border-bottom: 3px solid var(--line);
+}
+
+.slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 22px;
+  margin: 0 0 18px;
+  background: transparent;
+  cursor: pointer;
+
+  &::-webkit-slider-runnable-track {
+    @include px(2px);
+    height: 8px;
+    background: var(--line);
+  }
+
+  &::-webkit-slider-thumb {
+    @include px(2px);
+    -webkit-appearance: none;
+    width: 16px;
+    height: 20px;
+    margin-top: -6px;
+    background: var(--buddy);
+  }
+}
+
+.about {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.version {
+  @include pixel-text(11px, 700);
+}
+
+.repo {
+  @include pixel-text(9px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--text);
+  }
+}
