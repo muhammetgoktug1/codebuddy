@@ -21,9 +21,12 @@ const clampSize = (size) => Math.max(SIZE_MIN, Math.min(SIZE_MAX, Math.round(Num
 const charBox = (size) => ({ w: Math.max(CHAR_W, 16 * size + 80), h: CHAR_H + (size - SIZE_BASE) * 9 });
 const CHAT_W = 760;
 const TAB_W = 40; // the "+" tab hangs off the chat panel's right edge, inside the chat window
-const SHELL_MIN_W = 380; // initial size only; the terminal is laid out to half the screen
+const SHELL_MIN_W = 380; // the terminal's narrowest when the split moves
 const WIN_GAP = 6;
 const CHAT_H = 520;
+const CHAT_MIN_W = 420;
+const CHAT_MIN_H = 280;
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const FPS = 30;
 const GRAVITY = 0.9;
 
@@ -41,7 +44,7 @@ const SESSION_ID = /^[0-9a-f-]{8,64}$/i;
 
 // buddies survive a restart: name, folder, color and Claude session, so each one resumes its conversation
 const saveBuddies = () => {
-  const list = [...buddies.values()].map(({ name, cwd, color, size, sessionId, admin }) => ({ name, cwd, color, size, sessionId, admin }));
+  const list = [...buddies.values()].map(({ name, cwd, color, size, sessionId, admin, panel }) => ({ name, cwd, color, size, sessionId, admin, panel }));
   fs.writeFileSync(savedFile, JSON.stringify(list, null, 2));
 };
 
@@ -308,30 +311,48 @@ const walk = (buddy, left, right, now) => {
 let openId;
 
 // chat alone: centered over the buddy, kept on screen
-const soloRow = (center, left, right) => {
-  const width = CHAT_W + TAB_W;
-  return { chatX: Math.round(Math.max(left, Math.min(center - CHAT_W / 2, right - width))), chatW: width };
+const soloRow = (center, left, right, w) => {
+  const width = w + TAB_W;
+  return { chatX: Math.round(Math.max(left, Math.min(center - w / 2, right - width))), chatW: width };
 };
 
-// chat + terminal: they split the screen in half, Claude always on the left and the terminal on the right
+// chat + terminal: they share the screen width (half and half until an edge between them moves the split),
+// Claude always on the left and the terminal on the right
 // (when the buddy sits on the right half, the chat's tail stops at the panel's right edge)
-const splitRow = (left, right) => {
-  const half = Math.floor((right - left - WIN_GAP) / 2);
-  return { chatX: left, chatW: half, shellX: left + half + WIN_GAP, shellW: right - left - WIN_GAP - half };
+const splitRow = (left, right, split) => {
+  const row = right - left - WIN_GAP;
+  const chatW = Math.round(row * split);
+  return { chatX: left, chatW, shellX: left + chatW + WIN_GAP, shellW: row - chatW };
+};
+
+// where the open chat may go: between the screen edges, from the top down to its buddy's head
+const chatRoom = (buddy) => {
+  const { workArea } = displayOf(buddy);
+  return { left: workArea.x + 8, right: workArea.x + workArea.width - 8, top: workArea.y, bottom: ground(buddy).floor + 122 };
+};
+
+// the size picked by dragging the edges, kept inside the room (it may have been picked on a bigger monitor)
+const fitPanel = ({ w, h, split }, { left, right, top, bottom }) => {
+  const row = right - left - WIN_GAP;
+  return {
+    w: Math.round(clamp(w, CHAT_MIN_W, right - left - TAB_W)),
+    h: Math.round(clamp(h, CHAT_MIN_H, bottom - top)),
+    split: clamp(split, CHAT_MIN_W / row, 1 - SHELL_MIN_W / row),
+  };
 };
 
 const layoutChat = () => {
   const buddy = buddies.get(openId);
   if (!buddy) return;
-  const { workArea } = displayOf(buddy);
-  const left = workArea.x + 8;
-  const right = workArea.x + workArea.width - 8;
-  const y = Math.round(Math.max(workArea.y, ground(buddy).floor + 122 - CHAT_H));
+  const room = chatRoom(buddy);
+  const { left, right, bottom } = room;
+  const { w, h, split } = fitPanel(buddy.panel, room);
+  const y = bottom - h;
   const center = buddy.x + buddy.w / 2;
   const shellOpen = Boolean(buddy.shell?.visible);
-  const row = shellOpen ? splitRow(left, right) : soloRow(center, left, right);
-  buddy.chatWin.setBounds({ x: row.chatX, y, width: row.chatW, height: CHAT_H });
-  if (shellOpen) buddy.shell.win.setBounds({ x: row.shellX, y, width: row.shellW, height: CHAT_H });
+  const row = shellOpen ? splitRow(left, right, split) : soloRow(center, left, right, w);
+  buddy.chatWin.setBounds({ x: row.chatX, y, width: row.chatW, height: h });
+  if (shellOpen) buddy.shell.win.setBounds({ x: row.shellX, y, width: row.shellW, height: h });
   // the panel is the chat window minus the tab strip on its right (the tab is gone while the terminal is open)
   const panelW = row.chatW - (shellOpen ? 0 : TAB_W);
   buddy.chatWin.webContents.send("anchor", Math.round(Math.max(24, Math.min(center - row.chatX, panelW - 32))));
@@ -420,7 +441,7 @@ const childEnv = (id) => {
   return env;
 };
 
-const createBuddy = ({ name, cwd, color, size: rawSize, resume, sessionId, restoring, admin = false }) => {
+const createBuddy = ({ name, cwd, color, size: rawSize, resume, sessionId, restoring, admin = false, panel }) => {
   const id = Math.random().toString(36).slice(2, 10);
   const size = clampSize(rawSize);
   const { w, h } = charBox(size);
@@ -490,6 +511,9 @@ const createBuddy = ({ name, cwd, color, size: rawSize, resume, sessionId, resto
     x: left + Math.random() * (right - left), y: floor - 200, vy: 0,
     target: 0, pauseUntil: Date.now() + 1500,
     shell: undefined, sessionId,
+    // the chat's size and its share of the row next to the terminal; read back from buddies.json
+    panel: { w: Number(panel?.w) || CHAT_W, h: Number(panel?.h) || CHAT_H, split: Number(panel?.split) || 0.5 },
+    resizing: undefined,
     vx: 0, drag: undefined, mood: "normal", moodUntil: 0, nextEmote: Date.now() + 15000,
     pending: [], ready: false,
   };
@@ -586,6 +610,44 @@ ipcMain.on("close-chat", (e) => {
   const buddy = byEvent(e);
   if (!buddy) return;
   hideChat(buddy);
+});
+
+// resizing from a panel edge: the top makes it taller; alone, a side makes
+// the chat wider on both sides around its buddy (twice the cursor's move); with the terminal open, the sides where
+// the two windows meet move the split between them
+ipcMain.on("panel-resize-start", (e, data) => {
+  const fromShell = shellOwner(e);
+  const buddy = fromShell || byEvent(e);
+  if (!buddy) return;
+  const edge = String(data || "");
+  const split = Boolean(buddy.shell?.visible);
+  buddy.resizing = {
+    from: screen.getCursorScreenPoint(),
+    ...fitPanel(buddy.panel, chatRoom(buddy)),
+    top: edge.includes("top"),
+    sx: split ? 0 : edge.includes("right") ? 1 : edge.includes("left") ? -1 : 0,
+    divider: split && edge.includes(fromShell ? "left" : "right"),
+  };
+});
+ipcMain.on("panel-resize", (e) => {
+  const buddy = shellOwner(e) || byEvent(e);
+  const start = buddy?.resizing;
+  if (!start) return;
+  const p = screen.getCursorScreenPoint();
+  const dx = p.x - start.from.x;
+  const room = chatRoom(buddy);
+  buddy.panel = fitPanel({
+    w: start.w + 2 * start.sx * dx,
+    h: start.top ? start.h - (p.y - start.from.y) : start.h,
+    split: start.divider ? start.split + dx / (room.right - room.left - WIN_GAP) : start.split,
+  }, room);
+  layoutChat();
+});
+ipcMain.on("panel-resize-end", (e) => {
+  const buddy = shellOwner(e) || byEvent(e);
+  if (!buddy?.resizing) return;
+  buddy.resizing = undefined;
+  saveBuddies();
 });
 
 ipcMain.on("toggle-shell", (e) => {

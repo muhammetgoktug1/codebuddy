@@ -6,6 +6,7 @@ import { Suspense, useEffect } from "react";
 import PixelFrame from "@/components/PixelFrame";
 import Terminal from "@/components/Terminal";
 import IconButton from "@/components/IconButton";
+import ResizeEdges from "@/components/ResizeEdges";
 
 // Hooks
 import useQuery from "@/hooks/useQuery";
@@ -23,6 +24,9 @@ const openShell = (term) => send("shell-open", { cols: term.cols, rows: term.row
 
 // × really ends this terminal (kills the shell and closes the window)
 const closeShell = () => send("shell-close");
+
+// the terminal's right edge sits on the screen's, so only its top and the split (its left edge) move
+const EDGES = ["top", "left", "top-left"];
 
 // a file dropped outside the terminal must not navigate the window away
 const swallowDrop = (e) => e.preventDefault();
@@ -55,6 +59,7 @@ const ShellView = () => {
         </header>
         <Terminal color={accent(termColor)} channel="shell" onReady={openShell} />
       </PixelFrame>
+      <ResizeEdges edges={EDGES} />
     </main>
   );
 };

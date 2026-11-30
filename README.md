@@ -41,8 +41,8 @@ busy, who's waiting for you and who's finished, without leaving what you're doin
 ## Features
 
 - **One buddy per session.** Each buddy runs a real `claude` in the folder you pick. Open as many as you like, each in its own color.
-- **Chat right above the buddy.** Click a buddy and a pixel-framed chat panel pops up over its head, a full Claude Code terminal inside.
-- **A terminal next to the chat.** The terminal tab on the panel's corner opens the buddy's own shell in its folder. Chat and terminal split the screen in half, Claude on the left and the terminal on the right, and the terminal hides and comes back with the chat.
+- **Chat right above the buddy.** Click a buddy and a pixel-framed chat panel pops up over its head, a full Claude Code terminal inside. Drag its top or side edges to make it taller or wider; each buddy remembers its size.
+- **A terminal next to the chat.** The terminal tab on the panel's corner opens the buddy's own shell in its folder. Chat and terminal split the screen (half and half, or drag the edge between them to move the split), Claude on the left and the terminal on the right, and the terminal hides and comes back with the chat.
 - **Minimize it, it keeps working.** The minimize button only hides the panel, and clicking another app tucks it away on its own; the session carries on in the background.
 - **Types while Claude works.** Claude Code hooks tell each buddy when it's working, waiting or done.
 - **Context as an HP bar.** A pixel bar over each buddy drains in its color as the conversation fills Claude's context window, turning yellow and then red when it runs low. Your own status line keeps working in the buddy's terminal.
