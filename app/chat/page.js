@@ -5,6 +5,7 @@ import { Suspense, useEffect } from "react";
 // Components
 import PixelFrame from "@/components/PixelFrame";
 import Terminal from "@/components/Terminal";
+import ResizeEdges from "@/components/ResizeEdges";
 
 // Partials
 import ChatHeader from "./partials/ChatHeader";
@@ -28,6 +29,10 @@ import Styles from "./styles.module.scss";
 
 // the main process flushes Claude's buffered output once this terminal exists
 const chatReady = () => send("chat-ready");
+
+// alone the chat grows from every side but the bottom; next to the terminal only its right edge (the split) moves sideways
+const SOLO_EDGES = ["top", "left", "right", "top-left", "top-right"];
+const SPLIT_EDGES = ["top", "right", "top-right"];
 
 // a file dropped outside the terminal must not navigate the window away
 const swallowDrop = (e) => e.preventDefault();
@@ -56,6 +61,7 @@ const ChatView = () => {
         <ChatHeader name={name} cwd={cwd} />
         <Terminal color={accent(termColor)} channel="pty" onReady={chatReady} claude />
       </PixelFrame>
+      <ResizeEdges edges={shellOpen ? SPLIT_EDGES : SOLO_EDGES} />
       <span className={Styles.tail} />
       <TerminalTab />
     </main>

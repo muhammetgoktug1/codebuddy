@@ -1,0 +1,52 @@
+$edge: 6px;
+
+.top,
+.left,
+.right,
+.top-left,
+.top-right {
+  position: absolute;
+  z-index: 1;
+}
+
+.top {
+  top: 0;
+  right: $edge;
+  left: $edge;
+  height: $edge;
+  cursor: ns-resize;
+}
+
+.left,
+.right {
+  top: $edge;
+  bottom: 0;
+  width: $edge;
+  cursor: ew-resize;
+}
+
+.left {
+  left: 0;
+}
+
+.right {
+  right: 0;
+}
+
+.top-left,
+.top-right {
+  z-index: 2;
+  top: 0;
+  width: $edge * 2;
+  height: $edge * 2;
+}
+
+.top-left {
+  left: 0;
+  cursor: nwse-resize;
+}
+
+.top-right {
+  right: 0;
+  cursor: nesw-resize;
+}
