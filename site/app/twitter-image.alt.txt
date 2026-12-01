@@ -1,0 +1,1 @@
+CodeBuddy: pixel buddies for your Claude Code sessions, walking along the bottom of a Mac desktop

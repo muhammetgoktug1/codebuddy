@@ -1,0 +1,13 @@
+// the app's main.scss is made for transparent desktop windows; a web page scrolls and has a background
+html,
+body {
+  height: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: var(--ink);
+  user-select: auto;
+}
+
+a {
+  color: inherit;
+}
