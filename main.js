@@ -191,10 +191,24 @@ const announce = (buddy, kind, text) => {
   n.show();
 };
 
+// what the buddy looks busy with: Claude's state first; an idle Claude with a command running in the terminal is "shell"
+const activity = (buddy) => (buddy.state === "idle" && buddy.shellBusy ? "shell" : buddy.state);
+
+// a program other than the shell itself in the foreground of the buddy's terminal = a command is running
+const shellBusy = (buddy) => {
+  const proc = buddy.shell?.proc;
+  if (!proc) return false;
+  try {
+    return proc.process !== path.basename(process.env.SHELL);
+  } catch {
+    return false;
+  }
+};
+
 const sendPose = (buddy) => {
-  const { state, dir: facing, moving, airborne } = buddy;
+  const { dir: facing, moving, airborne } = buddy;
   const mood = buddy.drag ? "grabbed" : buddy.mood;
-  buddy.charWin.webContents.send("pose", { state, facing, moving, airborne, mood });
+  buddy.charWin.webContents.send("pose", { state: activity(buddy), facing, moving, airborne, mood });
 };
 
 // full-screen Spaces hide the Dock, so the floor drops to the screen's bottom edge there
@@ -227,13 +241,17 @@ const tick = (buddy) => {
   if (buddy.charWin.isDestroyed()) return;
   const { left, right, floor, top } = ground(buddy);
   const now = Date.now();
-  const before = `${buddy.moving}${buddy.airborne}${buddy.mood}`;
+  if (now > buddy.shellCheck) {
+    buddy.shellCheck = now + 1000;
+    buddy.shellBusy = shellBusy(buddy);
+  }
+  const before = `${activity(buddy)}${buddy.moving}${buddy.airborne}${buddy.mood}`;
 
   if (buddy.drag) followCursor(buddy, top, floor);
   if (!buddy.drag) fall(buddy, left, right, floor, now);
 
   // stay put under an open chat so the popover keeps pointing at us
-  buddy.moving = buddy.state === "idle" && !buddy.drag && !buddy.menuOpen && !buddy.hovered && !buddy.airborne && !buddy.vx && now > buddy.pauseUntil && !buddy.chatWin.isVisible();
+  buddy.moving = activity(buddy) === "idle" && !buddy.drag && !buddy.menuOpen && !buddy.hovered && !buddy.airborne && !buddy.vx && now > buddy.pauseUntil && !buddy.chatWin.isVisible();
   if (buddy.moving) walk(buddy, left, right, now);
   if (!buddy.moving && !buddy.drag) maybeEmote(buddy, now);
 
@@ -241,7 +259,7 @@ const tick = (buddy) => {
   if (!buddy.drag) buddy.x = Math.max(left, Math.min(buddy.x, right));
   buddy.charWin.setPosition(Math.round(buddy.x), Math.round(buddy.y));
   if (buddy.mood !== "normal" && now > buddy.moodUntil) buddy.mood = "normal";
-  if (before !== `${buddy.moving}${buddy.airborne}${buddy.mood}`) sendPose(buddy);
+  if (before !== `${activity(buddy)}${buddy.moving}${buddy.airborne}${buddy.mood}`) sendPose(buddy);
   if ((buddy.airborne || buddy.vx) && buddy.id === openId) layoutChat();
 };
 
@@ -283,7 +301,7 @@ const fall = (buddy, left, right, floor, now) => {
 
 // every now and then an idle buddy hums or shows some love
 const maybeEmote = (buddy, now) => {
-  if (buddy.state !== "idle" || buddy.airborne || now < buddy.nextEmote) return;
+  if (activity(buddy) !== "idle" || buddy.airborne || now < buddy.nextEmote) return;
   buddy.nextEmote = now + 20000 + Math.random() * 40000;
   const [kind, text] = [["note", "la la"], ["heart", ""], ["note", ""], ["heart", "hi!"]][Math.floor(Math.random() * 4)];
   say(buddy, kind, text, 2200);
@@ -510,7 +528,7 @@ const createBuddy = ({ name, cwd, color, size: rawSize, resume, sessionId, resto
     state: "idle", dir: "right", moving: false, airborne: true,
     x: left + Math.random() * (right - left), y: floor - 200, vy: 0,
     target: 0, pauseUntil: Date.now() + 1500,
-    shell: undefined, sessionId,
+    shell: undefined, shellBusy: false, shellCheck: 0, sessionId,
     // the chat's size and its share of the row next to the terminal; read back from buddies.json
     panel: { w: Number(panel?.w) || CHAT_W, h: Number(panel?.h) || CHAT_H, split: Number(panel?.split) || 0.5 },
     resizing: undefined,
@@ -677,10 +695,11 @@ ipcMain.on("shell-open", (e, { cols, rows }) => {
 });
 ipcMain.on("shell-input", (e, data) => shellOwner(e)?.shell.proc?.write(data));
 ipcMain.on("shell-resize", (e, { cols, rows }) => shellOwner(e)?.shell.proc?.resize(cols, rows));
-ipcMain.on("shell-close", (e) => {
+// × only hides the terminal, like its tab does: the shell, its scrollback and anything running keep going (exit ends it)
+ipcMain.on("shell-hide", (e) => {
   const buddy = shellOwner(e);
-  if (!buddy) return;
-  closeShell(buddy);
+  if (!buddy?.shell.visible) return;
+  toggleShell(buddy);
 });
 ipcMain.on("drag-start", (e) => {
   const buddy = byEvent(e);

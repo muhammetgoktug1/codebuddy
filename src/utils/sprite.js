@@ -28,7 +28,8 @@ export const drawBuddy = (ctx, { color, pose, frame, px }) => {
   const { state, facing, moving, airborne, mood } = pose;
   // legs kick while held in the air
   const step = (moving || mood === "grabbed") && frame % 2 === 1;
-  const typing = state === "working";
+  // "shell": a command runs in the buddy's own terminal; it types the same way, at a terminal instead of the laptop
+  const typing = state === "working" || state === "shell";
   const top = 1 + (step ? 1 : 0);
 
   rect(2, top, 10, 5, color);
@@ -47,7 +48,8 @@ export const drawBuddy = (ctx, { color, pose, frame, px }) => {
     rect(x, top + 5, 1, short ? 1 : 2, color);
   });
 
-  if (typing) drawLaptop(cell, rect, top);
+  if (state === "working") drawLaptop(cell, rect, top);
+  if (state === "shell") drawTerminal(cell, rect, top, frame);
 };
 
 const drawEyes = (cell, rect, { top, typing, facing, mood, frame }) => {
@@ -70,6 +72,15 @@ const drawEyes = (cell, rect, { top, typing, facing, mood, frame }) => {
   const eyeY = top + 1 + (blink ? 1 : 0);
   rect(3 + look + (look < 0 ? 1 : 0), eyeY, 1, blink ? 1 : 2, "#000");
   rect(10 + look - (look > 0 ? 1 : 0), eyeY, 1, blink ? 1 : 2, "#000");
+};
+
+// a little terminal facing us: dark screen, green prompt, blinking cursor
+const drawTerminal = (cell, rect, top, frame) => {
+  rect(3, top + 3, 8, 3, "#3a3a46");
+  rect(4, top + 3, 6, 2, "#141418");
+  cell(4, top + 4, "#4cbf7a");
+  if (frame % 4 < 2) cell(6, top + 4, "#f2f2f2");
+  rect(2, top + 6, 10, 1, "#7d8087");
 };
 
 // back of a laptop in front of the buddy, lit screen glow on top

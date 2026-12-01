@@ -22,8 +22,8 @@ import Styles from "./styles.module.scss";
 // the main process starts the shell once xterm knows its size
 const openShell = (term) => send("shell-open", { cols: term.cols, rows: term.rows });
 
-// × really ends this terminal (kills the shell and closes the window)
-const closeShell = () => send("shell-close");
+// × hides this terminal; the shell keeps running and comes back as it was (type exit to end it)
+const hideShell = () => send("shell-hide");
 
 // the terminal's right edge sits on the screen's, so only its top and the split (its left edge) move
 const EDGES = ["top", "left", "top-left"];
@@ -55,7 +55,7 @@ const ShellView = () => {
           </svg>
           <span className={Styles.name}>{name}</span>
           <span className={Styles.cwd}>{cwd}</span>
-          <IconButton icon="close" label="Close terminal" onClick={closeShell} />
+          <IconButton icon="close" label="Hide terminal" onClick={hideShell} />
         </header>
         <Terminal color={accent(termColor)} channel="shell" onReady={openShell} />
       </PixelFrame>

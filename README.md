@@ -100,7 +100,7 @@ Click the menu bar icon and choose **New buddy…** (or <kbd>Cmd</kbd> <kbd>N</k
 | **Drop files** on the chat | Paste their paths. Images become attachments. |
 | **Terminal tab** on the panel's edge | Open the buddy's terminal next to the chat. |
 | **Minimize** in the panel | Hide the chat and its terminal. Everything keeps running. |
-| **Close** on the terminal | End the terminal session (same as typing `exit`). |
+| **Close** on the terminal | Hide the terminal. The shell keeps running and comes back as it was; type `exit` to end it. |
 | **Right-click** a buddy | **Settings** (name, color, size) or **Bye buddy** to end its session (asks twice). |
 | **Drag** a buddy | Move it. Let go while moving to throw it. |
 
