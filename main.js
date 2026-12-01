@@ -21,7 +21,7 @@ const clampSize = (size) => Math.max(SIZE_MIN, Math.min(SIZE_MAX, Math.round(Num
 const charBox = (size) => ({ w: Math.max(CHAR_W, 16 * size + 80), h: CHAR_H + (size - SIZE_BASE) * 9 });
 const CHAT_W = 760;
 const TAB_W = 40; // the "+" tab hangs off the chat panel's right edge, inside the chat window
-const SHELL_MIN_W = 380; // the terminal's narrowest when the split moves
+const SHELL_MIN_W = 380; // a terminal column's narrowest when the split moves
 const WIN_GAP = 6;
 const CHAT_H = 520;
 const CHAT_MIN_W = 420;
@@ -194,16 +194,15 @@ const announce = (buddy, kind, text) => {
 // what the buddy looks busy with: Claude's state first; an idle Claude with a command running in the terminal is "shell"
 const activity = (buddy) => (buddy.state === "idle" && buddy.shellBusy ? "shell" : buddy.state);
 
-// a program other than the shell itself in the foreground of the buddy's terminal = a command is running
-const shellBusy = (buddy) => {
-  const proc = buddy.shell?.proc;
-  if (!proc) return false;
-  try {
-    return proc.process !== path.basename(process.env.SHELL);
-  } catch {
-    return false;
-  }
-};
+// a program other than the shell itself in the foreground of one of the buddy's terminals = a command is running
+const shellBusy = (buddy) =>
+  buddy.shells.some(({ proc }) => {
+    try {
+      return Boolean(proc) && proc.process !== path.basename(process.env.SHELL);
+    } catch {
+      return false;
+    }
+  });
 
 const sendPose = (buddy) => {
   const { dir: facing, moving, airborne } = buddy;
@@ -334,8 +333,8 @@ const soloRow = (center, left, right, w) => {
   return { chatX: Math.round(Math.max(left, Math.min(center - w / 2, right - width))), chatW: width };
 };
 
-// chat + terminal: they share the screen width (half and half until an edge between them moves the split),
-// Claude always on the left and the terminal on the right
+// chat + terminals: they share the screen width (half and half until an edge between them moves the split),
+// Claude always on the left and the terminals on the right
 // (when the buddy sits on the right half, the chat's tail stops at the panel's right edge)
 const splitRow = (left, right, split) => {
   const row = right - left - WIN_GAP;
@@ -343,19 +342,45 @@ const splitRow = (left, right, split) => {
   return { chatX: left, chatW, shellX: left + chatW + WIN_GAP, shellW: row - chatW };
 };
 
+// a length cut in two with the gap between; the second half takes the rounding
+const halves = (start, size) => {
+  const first = Math.round((size - WIN_GAP) / 2);
+  return [[start, first], [start + first + WIN_GAP, size - first - WIN_GAP]];
+};
+
+// the terminals fill the area right of the chat in up to two columns of up to two stacked terminals each
+// (split right adds the second column, split down a second terminal in a column: four at most).
+// Only edges on the group's outside resize it.
+const shellGrid = (shells, { x, y, width, height }) => {
+  const cols = shells.some((s) => s.col === 1) ? 2 : 1;
+  const xs = cols === 1 ? [[x, width]] : halves(x, width);
+  return shells.map((shell) => {
+    const column = shells.filter((s) => s.col === shell.col);
+    const r = column.indexOf(shell);
+    const [cx, cw] = xs[shell.col];
+    const [cy, ch] = column.length === 1 ? [y, height] : halves(y, height)[r];
+    const edges = [r === 0 && "top", shell.col === 0 && "left", r === 0 && shell.col === 0 && "top-left"].filter(Boolean);
+    return { shell, bounds: { x: cx, y: cy, width: cw, height: ch }, edges, right: cols < 2, down: column.length < 2 };
+  });
+};
+
+const shellsOpen = (buddy) => buddy.shellsShown && buddy.shells.length > 0;
+const shellCols = (buddy) => (buddy.shells.some((s) => s.col === 1) ? 2 : 1);
+
 // where the open chat may go: between the screen edges, from the top down to its buddy's head
 const chatRoom = (buddy) => {
   const { workArea } = displayOf(buddy);
   return { left: workArea.x + 8, right: workArea.x + workArea.width - 8, top: workArea.y, bottom: ground(buddy).floor + 122 };
 };
 
-// the size picked by dragging the edges, kept inside the room (it may have been picked on a bigger monitor)
-const fitPanel = ({ w, h, split }, { left, right, top, bottom }) => {
+// the size picked by dragging the edges, kept inside the room (it may have been picked on a bigger monitor);
+// the split leaves every terminal column its narrowest
+const fitPanel = ({ w, h, split }, { left, right, top, bottom }, cols = 1) => {
   const row = right - left - WIN_GAP;
   return {
     w: Math.round(clamp(w, CHAT_MIN_W, right - left - TAB_W)),
     h: Math.round(clamp(h, CHAT_MIN_H, bottom - top)),
-    split: clamp(split, CHAT_MIN_W / row, 1 - SHELL_MIN_W / row),
+    split: clamp(split, CHAT_MIN_W / row, 1 - (cols * SHELL_MIN_W + (cols - 1) * WIN_GAP) / row),
   };
 };
 
@@ -364,14 +389,19 @@ const layoutChat = () => {
   if (!buddy) return;
   const room = chatRoom(buddy);
   const { left, right, bottom } = room;
-  const { w, h, split } = fitPanel(buddy.panel, room);
+  const { w, h, split } = fitPanel(buddy.panel, room, shellCols(buddy));
   const y = bottom - h;
   const center = buddy.x + buddy.w / 2;
-  const shellOpen = Boolean(buddy.shell?.visible);
+  const shellOpen = shellsOpen(buddy);
   const row = shellOpen ? splitRow(left, right, split) : soloRow(center, left, right, w);
   buddy.chatWin.setBounds({ x: row.chatX, y, width: row.chatW, height: h });
-  if (shellOpen) buddy.shell.win.setBounds({ x: row.shellX, y, width: row.shellW, height: h });
-  // the panel is the chat window minus the tab strip on its right (the tab is gone while the terminal is open)
+  if (shellOpen) {
+    shellGrid(buddy.shells, { x: row.shellX, y, width: row.shellW, height: h }).forEach(({ shell, bounds, ...layout }) => {
+      shell.win.setBounds(bounds);
+      shell.win.webContents.send("shell-layout", layout);
+    });
+  }
+  // the panel is the chat window minus the tab strip on its right (the tab is gone while the terminals are open)
   const panelW = row.chatW - (shellOpen ? 0 : TAB_W);
   buddy.chatWin.webContents.send("anchor", Math.round(Math.max(24, Math.min(center - row.chatX, panelW - 32))));
   buddy.chatWin.webContents.send("shell-state", shellOpen);
@@ -382,28 +412,30 @@ const openChat = (buddy) => {
   openId = buddy.id;
   if (previous && previous !== buddy) hideChat(previous);
   layoutChat();
-  if (buddy.shell?.visible) buddy.shell.win.showInactive();
+  if (shellsOpen(buddy)) buddy.shells.forEach(({ win }) => win.showInactive());
   buddy.chatWin.show();
   buddy.chatWin.focus();
 };
 
-// the terminal hides with its chat and comes back with it
+// the terminals hide with their chat and come back with it
 const forgetChat = (buddy) => {
-  buddy.shell?.win.hide();
+  buddy.shells.forEach(({ win }) => win.hide());
   if (openId === buddy.id) openId = undefined;
 };
 
-// the buddy's terminal: its own pixel window right of the chat, toggled by the tab on the chat's edge.
-// Toggling only hides it, so the shell session survives; its × (or `exit`) really ends it.
+// the buddy's terminals: pixel windows right of the chat, shown and hidden together by the tab on the chat's edge.
+// Hiding keeps every shell session alive; × ends one while others are open, and `exit` always ends its own.
+// The tab opens a single terminal; split right / split down in a terminal's header add one more at a time.
 const toggleShell = (buddy) => {
-  if (!buddy.shell) return createShell(buddy);
-  buddy.shell.visible = !buddy.shell.visible;
+  if (!buddy.shells.length) return createShell(buddy);
+  buddy.shellsShown = !buddy.shellsShown;
   layoutChat();
-  if (!buddy.shell.visible) return buddy.shell.win.hide();
-  buddy.shell.win.show();
+  buddy.shells.forEach(({ win }) => (buddy.shellsShown ? win.show() : win.hide()));
 };
 
-const createShell = (buddy) => {
+// col: 0 = the column next to the chat, 1 = the one right of it; a column holds two at most
+const createShell = (buddy, col = 0) => {
+  if (buddy.shells.filter((s) => s.col === col).length >= 2) return;
   const win = new BrowserWindow({
     type: "panel",
     width: SHELL_MIN_W,
@@ -421,18 +453,24 @@ const createShell = (buddy) => {
   win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   win.loadURL(appUrl("shell", { name: buddy.name, cwd: buddy.cwd.replace(app.getPath("home"), "~"), color: buddy.color }));
   win.on("blur", () => scheduleAutoHide(buddy));
-  buddy.shell = { win, proc: undefined, visible: true };
+  buddy.shells.push({ win, proc: undefined, col });
+  buddy.shellsShown = true;
   layoutChat();
   win.show();
 };
 
-const closeShell = (buddy) => {
-  const { shell } = buddy;
-  if (!shell) return;
-  buddy.shell = undefined;
+const closeShell = (buddy, shell) => {
+  if (!buddy.shells.includes(shell)) return;
+  buddy.shells = buddy.shells.filter((s) => s !== shell);
+  // an emptied left column: the right one slides over next to the chat
+  if (!buddy.shells.some((s) => s.col === 0)) buddy.shells.forEach((s) => { s.col = 0; });
+  const focused = !shell.win.isDestroyed() && shell.win.isFocused();
   try { shell.proc?.kill(); } catch {}
   if (!shell.win.isDestroyed()) shell.win.destroy();
-  if (buddy.id === openId) layoutChat();
+  if (buddy.id !== openId || !buddies.has(buddy.id)) return;
+  layoutChat();
+  // hand the focus to a sibling, or its blur would tuck the whole chat away
+  if (focused) (buddy.shells.at(-1)?.win || buddy.chatWin).focus();
 };
 
 const toggleChat = (buddy) => {
@@ -442,12 +480,12 @@ const toggleChat = (buddy) => {
 
 const hideChat = (buddy) => buddy.chatWin.hide();
 
-// clicking another app tucks the chat (and its terminal) away; moving between them doesn't
+// clicking another app tucks the chat (and its terminals) away; moving between them doesn't
 const scheduleAutoHide = (buddy) =>
   setTimeout(() => {
     if (quitting || !buddy.chatWin.isVisible()) return;
     const focused = BrowserWindow.getFocusedWindow();
-    if (focused && (focused === buddy.chatWin || focused === buddy.shell?.win)) return;
+    if (focused && (focused === buddy.chatWin || buddy.shells.some(({ win }) => win === focused))) return;
     hideChat(buddy);
   }, 150);
 
@@ -528,7 +566,7 @@ const createBuddy = ({ name, cwd, color, size: rawSize, resume, sessionId, resto
     state: "idle", dir: "right", moving: false, airborne: true,
     x: left + Math.random() * (right - left), y: floor - 200, vy: 0,
     target: 0, pauseUntil: Date.now() + 1500,
-    shell: undefined, shellBusy: false, shellCheck: 0, sessionId,
+    shells: [], shellsShown: false, shellBusy: false, shellCheck: 0, sessionId,
     // the chat's size and its share of the row next to the terminal; read back from buddies.json
     panel: { w: Number(panel?.w) || CHAT_W, h: Number(panel?.h) || CHAT_H, split: Number(panel?.split) || 0.5 },
     resizing: undefined,
@@ -589,7 +627,7 @@ const removeBuddy = (buddy) => {
   buddy.charWin.destroy();
   buddy.chatWin.destroy();
   try { buddy.proc.kill(); } catch {}
-  closeShell(buddy);
+  buddy.shells.forEach((s) => closeShell(buddy, s));
   forgetChat(buddy);
   refreshTray();
   // the admin comes back if its session ends, unless it dies right at start (claude missing) and would loop
@@ -598,8 +636,13 @@ const removeBuddy = (buddy) => {
 
 const byEvent = (e) => [...buddies.values()].find((b) => b.charWin.webContents === e.sender || b.chatWin.webContents === e.sender);
 
-// the buddy that owns a terminal window
-const shellOwner = (e) => [...buddies.values()].find((b) => b.shell?.win.webContents === e.sender);
+// the terminal behind a terminal window, and the buddy it belongs to
+const shellOf = (e) => {
+  for (const buddy of buddies.values()) {
+    const shell = buddy.shells.find(({ win }) => win.webContents === e.sender);
+    if (shell) return { buddy, shell };
+  }
+};
 
 ipcMain.on("chat-ready", (e) => {
   const buddy = byEvent(e);
@@ -631,24 +674,24 @@ ipcMain.on("close-chat", (e) => {
 });
 
 // resizing from a panel edge: the top makes it taller; alone, a side makes
-// the chat wider on both sides around its buddy (twice the cursor's move); with the terminal open, the sides where
-// the two windows meet move the split between them
+// the chat wider on both sides around its buddy (twice the cursor's move); with the terminals open, the sides where
+// the chat and the terminals meet move the split between them
 ipcMain.on("panel-resize-start", (e, data) => {
-  const fromShell = shellOwner(e);
+  const fromShell = shellOf(e)?.buddy;
   const buddy = fromShell || byEvent(e);
   if (!buddy) return;
   const edge = String(data || "");
-  const split = Boolean(buddy.shell?.visible);
+  const split = shellsOpen(buddy);
   buddy.resizing = {
     from: screen.getCursorScreenPoint(),
-    ...fitPanel(buddy.panel, chatRoom(buddy)),
+    ...fitPanel(buddy.panel, chatRoom(buddy), shellCols(buddy)),
     top: edge.includes("top"),
     sx: split ? 0 : edge.includes("right") ? 1 : edge.includes("left") ? -1 : 0,
     divider: split && edge.includes(fromShell ? "left" : "right"),
   };
 });
 ipcMain.on("panel-resize", (e) => {
-  const buddy = shellOwner(e) || byEvent(e);
+  const buddy = shellOf(e)?.buddy || byEvent(e);
   const start = buddy?.resizing;
   if (!start) return;
   const p = screen.getCursorScreenPoint();
@@ -658,11 +701,11 @@ ipcMain.on("panel-resize", (e) => {
     w: start.w + 2 * start.sx * dx,
     h: start.top ? start.h - (p.y - start.from.y) : start.h,
     split: start.divider ? start.split + dx / (room.right - room.left - WIN_GAP) : start.split,
-  }, room);
+  }, room, shellCols(buddy));
   layoutChat();
 });
 ipcMain.on("panel-resize-end", (e) => {
-  const buddy = shellOwner(e) || byEvent(e);
+  const buddy = shellOf(e)?.buddy || byEvent(e);
   if (!buddy?.resizing) return;
   buddy.resizing = undefined;
   saveBuddies();
@@ -675,31 +718,44 @@ ipcMain.on("toggle-shell", (e) => {
 });
 // the terminal window reports its size once xterm is up; the shell starts at that size
 ipcMain.on("shell-open", (e, { cols, rows }) => {
-  const buddy = shellOwner(e);
-  if (!buddy || buddy.shell.proc) return;
-  const { shell } = buddy;
+  const found = shellOf(e);
+  if (!found) return;
+  const { buddy, shell } = found;
+  if (buddy.id === openId) layoutChat(); // its first edges and + may have been sent before the page listened
+  if (shell.proc) return;
   try {
     shell.proc = pty.spawn(process.env.SHELL, ["-l"], { name: "xterm-256color", cols, rows, cwd: buddy.cwd, env: childEnv(buddy.id) });
   } catch (err) {
     dialog.showErrorBox("Could not open terminal", err.message);
-    closeShell(buddy);
+    closeShell(buddy, shell);
     return;
   }
   shell.proc.onData((data) => {
     if (!shell.win.isDestroyed()) shell.win.webContents.send("shell-data", data);
   });
   shell.proc.onExit(() => {
-    if (quitting || buddy.shell !== shell) return;
-    closeShell(buddy);
+    if (quitting) return;
+    closeShell(buddy, shell);
   });
 });
-ipcMain.on("shell-input", (e, data) => shellOwner(e)?.shell.proc?.write(data));
-ipcMain.on("shell-resize", (e, { cols, rows }) => shellOwner(e)?.shell.proc?.resize(cols, rows));
-// × only hides the terminal, like its tab does: the shell, its scrollback and anything running keep going (exit ends it)
+ipcMain.on("shell-input", (e, data) => shellOf(e)?.shell.proc?.write(data));
+ipcMain.on("shell-resize", (e, { cols, rows }) => shellOf(e)?.shell.proc?.resize(cols, rows));
+// × ends this terminal while others are open; the last one only hides, like the tab does
+// (its shell, scrollback and anything running keep going; exit ends it)
 ipcMain.on("shell-hide", (e) => {
-  const buddy = shellOwner(e);
-  if (!buddy?.shell.visible) return;
-  toggleShell(buddy);
+  const found = shellOf(e);
+  if (!found) return;
+  const { buddy, shell } = found;
+  if (buddy.shells.length > 1) return closeShell(buddy, shell);
+  if (buddy.shellsShown) toggleShell(buddy);
+});
+// split right opens the second column; split down adds a terminal under this one in its column
+ipcMain.on("shell-new", (e, dir) => {
+  const found = shellOf(e);
+  if (!found) return;
+  const { buddy, shell } = found;
+  if (dir === "right" && shellCols(buddy) === 1) createShell(buddy, 1);
+  if (dir === "down") createShell(buddy, shell.col);
 });
 ipcMain.on("drag-start", (e) => {
   const buddy = byEvent(e);
@@ -757,7 +813,7 @@ ipcMain.on("update-buddy", (e, data) => {
   buddy.chatWin.setTitle(name);
   if (buddy.id === openId) layoutChat();
   const look = { name, color: buddy.color, size: buddy.size };
-  [buddy.charWin, buddy.chatWin, buddy.shell?.win].filter((w) => w && !w.isDestroyed()).forEach((w) => w.webContents.send("buddy", look));
+  [buddy.charWin, buddy.chatWin, ...buddy.shells.map(({ win }) => win)].filter((w) => !w.isDestroyed()).forEach((w) => w.webContents.send("buddy", look));
   saveBuddies();
   refreshTray();
 });
@@ -869,7 +925,7 @@ app.on("before-quit", () => {
     // the 30fps movement timer would otherwise touch windows Electron is destroying ("Object has been destroyed")
     clearInterval(b.timer);
     b.proc.kill();
-    b.shell?.proc?.kill();
+    b.shells.forEach(({ proc }) => proc?.kill());
   });
 });
 app.on("window-all-closed", () => {}); // stay alive in the menu bar
