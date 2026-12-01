@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useState } from "react";
 
 // Components
 import PixelFrame from "@/components/PixelFrame";
@@ -13,7 +13,7 @@ import useQuery from "@/hooks/useQuery";
 import useBuddy from "@/hooks/useBuddy";
 
 // Utils
-import { send } from "@/utils/bridge";
+import { send, on } from "@/utils/bridge";
 import { accent } from "@/utils/palette";
 
 // Styles
@@ -22,10 +22,15 @@ import Styles from "./styles.module.scss";
 // the main process starts the shell once xterm knows its size
 const openShell = (term) => send("shell-open", { cols: term.cols, rows: term.rows });
 
-// × hides this terminal; the shell keeps running and comes back as it was (type exit to end it)
-const hideShell = () => send("shell-hide");
+// × ends this terminal while others are open; the last one only hides and comes back as it was (exit ends it)
+const closeShell = () => send("shell-hide");
 
-// the terminal's right edge sits on the screen's, so only its top and the split (its left edge) move
+// one more terminal: a second column on the right, or under this one; main offers each only while there's room
+const splitRight = () => send("shell-new", "right");
+const splitDown = () => send("shell-new", "down");
+
+// a lone terminal's right edge sits on the screen's, so only its top and the split (its left edge) move;
+// in a grid main sends each terminal the edges it really has on the group's outside
 const EDGES = ["top", "left", "top-left"];
 
 // a file dropped outside the terminal must not navigate the window away
@@ -36,6 +41,9 @@ const ShellView = () => {
   // the terminal keeps its first color: a new one would rebuild xterm and lose the scrollback
   const { color: termColor } = useQuery();
   const { name, cwd, color } = useBuddy();
+  const [layout, setLayout] = useState({ edges: EDGES, right: false, down: false });
+
+  useEffect(() => on("shell-layout", setLayout), []);
 
   useEffect(() => {
     document.addEventListener("dragover", swallowDrop);
@@ -55,11 +63,13 @@ const ShellView = () => {
           </svg>
           <span className={Styles.name}>{name}</span>
           <span className={Styles.cwd}>{cwd}</span>
-          <IconButton icon="close" label="Hide terminal" onClick={hideShell} />
+          {layout.right && <IconButton icon="splitRight" label="Split right" onClick={splitRight} />}
+          {layout.down && <IconButton icon="splitDown" label="Split down" onClick={splitDown} />}
+          <IconButton icon="close" label="Close terminal" onClick={closeShell} />
         </header>
         <Terminal color={accent(termColor)} channel="shell" onReady={openShell} />
       </PixelFrame>
-      <ResizeEdges edges={EDGES} />
+      <ResizeEdges edges={layout.edges} />
     </main>
   );
 };
